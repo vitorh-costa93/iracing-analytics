@@ -113,6 +113,56 @@
 .ngsa-thinking-dot:nth-child(2) { animation-delay: 0.15s; }
 .ngsa-thinking-dot:nth-child(3) { animation-delay: 0.3s; }
 
+@keyframes t-enter-up {
+  from { opacity: 0; transform: translateY(10px) scale(0.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes t-bar-grow {
+  from { transform: translateX(-50%) scaleY(0); opacity: 0.35; }
+  to { transform: translateX(-50%) scaleY(1); opacity: 1; }
+}
+
+@keyframes t-dot-pop {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes t-spark-draw {
+  from { stroke-dashoffset: 320; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes t-beacon-ping {
+  0% { transform: scale(1); opacity: 0.55; }
+  80%, 100% { transform: scale(2.1); opacity: 0; }
+}
+
+@keyframes t-shimmer-sweep {
+  0% { background-position: -150% 0; }
+  100% { background-position: 250% 0; }
+}
+
+.t-enter { animation: t-enter-up 280ms var(--t-ease-out) both; }
+
+.ngo-kpi-grid > .ng-kpi,
+.ngr-kpis > .ngr-kpi {
+  animation: t-enter-up 300ms var(--t-ease-out) both;
+}
+.ngo-kpi-grid > .ng-kpi:nth-child(2),
+.ngr-kpis > .ngr-kpi:nth-child(2) { animation-delay: 45ms; }
+.ngo-kpi-grid > .ng-kpi:nth-child(3),
+.ngr-kpis > .ngr-kpi:nth-child(3) { animation-delay: 90ms; }
+.ngr-kpis > .ngr-kpi:nth-child(4) { animation-delay: 135ms; }
+.ngr-kpis > .ngr-kpi:nth-child(5) { animation-delay: 180ms; }
+
+.ngo-hero-split > *,
+.ngr-two > * {
+  animation: t-enter-up 320ms var(--t-ease-out) both;
+}
+.ngo-hero-split > :nth-child(2),
+.ngr-two > :nth-child(2) { animation-delay: 60ms; }
+
 /* Primitivos de estado vazio/erro (padrão affectui empty-state + boardui skeleton) */
 .ng-state-panel {
   display: flex;

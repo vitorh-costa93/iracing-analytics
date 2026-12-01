@@ -82,7 +82,11 @@ export function WeekPressureBars({ weeks }: { weeks: Array<{ week: number; delta
               else if (e.key === "Escape" && isOpen) setActiveWeek(null);
             }}>
             <div className="ngd-weeks-bar" data-tone={item.delta >= 0 ? "gain" : "loss"}
-              style={item.delta >= 0 ? { top: `${zeroPct - hPct}%`, height: `${hPct}%` } : { top: `${zeroPct}%`, height: `${hPct}%` }} />
+              style={{
+                ...(item.delta >= 0 ? { top: `${zeroPct - hPct}%`, height: `${hPct}%` } : { top: `${zeroPct}%`, height: `${hPct}%` }),
+                transformOrigin: item.delta >= 0 ? "bottom" : "top",
+                animationDelay: `${index * 28}ms`,
+              }} />
             <div className="ngd-week-tip" data-align={align} role="tooltip">
               <div className="ngd-week-tip-delta" data-tone={item.delta >= 0 ? "gain" : "loss"}>{weekShort(item.week)} · {signedInt(item.delta)} iRating</div>
               <div className="ngd-week-tip-line">{trackText}</div>

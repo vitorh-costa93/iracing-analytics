@@ -16,7 +16,7 @@
 /* barras (trilho #1E2748) */
 .ngr-track { height: 6px; background: var(--ngr-track); border-radius: var(--radius); width: 100%; }
 .ngr-track-lg { height: 8px; border-radius: 4px; }
-.ngr-fill { height: 100%; border-radius: inherit; background: var(--ng-soft); }
+.ngr-fill { height: 100%; border-radius: inherit; background: var(--ng-soft); transition: width 520ms var(--t-ease-out, cubic-bezier(0.22, 1, 0.36, 1)); }
 .ngr-fill[data-tone="ok"] { background: var(--ng-gain); }
 .ngr-fill[data-tone="warn"] { background: var(--ng-caution); }
 .ngr-fill[data-tone="bad"] { background: var(--ng-loss); }
@@ -44,6 +44,10 @@
   min-width: 0;
   transition: transform .18s ease, border-color .18s ease;
 }
+.ngr-kpi::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 2px; border-radius: 0 0 2px 2px; background: linear-gradient(90deg, var(--ng-reference), transparent 75%); opacity: 0.72; }
+.ngr-kpi:has([data-tone="gain"])::before { background: linear-gradient(90deg, var(--ng-gain), transparent 75%); }
+.ngr-kpi:has([data-tone="loss"])::before { background: linear-gradient(90deg, var(--ng-loss), transparent 75%); }
+.ngr-kpi:has([data-tone="caution"])::before { background: linear-gradient(90deg, var(--ng-caution), transparent 75%); }
 .ngr-kpi:hover { transform: translateY(-2px); border-color: var(--ng-tooltip-border); }
 .ngr-kpi-label { font-size: var(--text-sm); letter-spacing: .1em; text-transform: uppercase; color: var(--ng-muted); }
 .ngr-kpi-value { font-family: var(--ng-font-display); font-weight: 700; font-size: 30px; line-height: 1; color: var(--ng-text); white-space: nowrap; }
@@ -155,7 +159,7 @@
 .ngc-micro b[data-tone="bad"] { color: var(--ng-loss); }
 .ngc-micro b[data-tone="none"] { color: var(--ng-soft); }
 .ngc-lead { height: 10px; background: var(--ngr-track); border-radius: 5px; }
-.ngc-lead > div { height: 10px; border-radius: 5px; background: var(--ng-sports); }
+.ngc-lead > div { height: 10px; border-radius: 5px; background: var(--ng-sports); transition: width 520ms var(--t-ease-out, cubic-bezier(0.22, 1, 0.36, 1)); }
 .ngc-lead > div[data-leader] { background: var(--ng-gain); }
 .ngc-car-gap { text-align: right; font-size: var(--text-base); color: var(--ng-muted); white-space: nowrap; }
 .ngc-foot { font-size: var(--text-sm); color: var(--ng-soft); padding: 8px 10px; }

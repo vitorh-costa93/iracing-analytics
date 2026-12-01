@@ -61,7 +61,7 @@
 .ngd-weeks-zero { position: absolute; left: 0; right: 0; top: 46%; height: 1px; background: #5C6A9E; }
 .ngd-weeks-col { flex: 1; position: relative; min-height: 140px; height: 100%; cursor: pointer; border-radius: 6px; transition: background var(--t-fast, 120ms ease); }
 .ngd-weeks-col:hover, .ngd-weeks-col[data-open] { background: rgba(255, 255, 255, 0.03); }
-.ngd-weeks-bar { position: absolute; left: 50%; transform: translateX(-50%); width: 64%; max-width: 40px; border-radius: var(--radius); transition: filter var(--t-fast, 120ms ease), box-shadow var(--t-fast, 120ms ease); }
+.ngd-weeks-bar { position: absolute; left: 50%; transform: translateX(-50%); width: 64%; max-width: 40px; border-radius: var(--radius); animation: t-bar-grow 380ms var(--t-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both; transition: filter var(--t-fast, 120ms ease), box-shadow var(--t-fast, 120ms ease); }
 .ngd-weeks-bar[data-tone="gain"] { background: linear-gradient(180deg, var(--ng-gain) 0%, color-mix(in srgb, var(--ng-gain) 55%, transparent) 100%); }
 .ngd-weeks-bar[data-tone="loss"] { background: linear-gradient(180deg, color-mix(in srgb, var(--ng-loss) 55%, transparent) 0%, var(--ng-loss) 100%); }
 .ngd-weeks-col:hover .ngd-weeks-bar[data-tone="gain"], .ngd-weeks-col[data-open] .ngd-weeks-bar[data-tone="gain"] { box-shadow: 0 0 14px color-mix(in srgb, var(--ng-gain) 45%, transparent); filter: brightness(1.1); }

@@ -8,12 +8,12 @@
  *
  * O app é somente escuro (sem toggle de tema). */
 :root {
-  --ng-bg: #080B14;
-  --ng-header: #0E1322;
-  --ng-card: #111830;
-  --ng-card-2: #171F3B;
-  --ng-border: #222C50;
-  --ng-line: #1B2444;
+  --ng-bg: #050811;
+  --ng-header: #0A0F1E;
+  --ng-card: #0F162B;
+  --ng-card-2: #151F3A;
+  --ng-border: #243159;
+  --ng-line: #1A2444;
   --ng-text: #E8EEFF;
   --ng-text-2: #C5D0F0;
   --ng-muted: #9DAAD0;
@@ -71,7 +71,8 @@ body { font-variant-numeric: tabular-nums; }
   letter-spacing: normal;
 }
 .ng-brand { display: flex; align-items: center; gap: 10px; color: var(--ng-text); text-decoration: none; flex-shrink: 0; }
-.ng-brand-mark { width: 28px; height: 28px; background: var(--ng-brand); clip-path: polygon(0 0, 100% 0, 72% 100%, 0 100%); }
+.ng-brand-mark { width: 28px; height: 28px; background: var(--ng-brand); clip-path: polygon(0 0, 100% 0, 72% 100%, 0 100%); box-shadow: 0 0 16px rgba(255, 45, 60, 0.55); transition: transform var(--t-fast, 120ms ease), filter var(--t-fast, 120ms ease); }
+.ng-brand:hover .ng-brand-mark { transform: skewX(-4deg) scale(1.04); filter: brightness(1.12); }
 .ng-brand-name { font-family: var(--ng-font-display); font-weight: 700; font-size: 20px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .ng-brand-name span { color: var(--ng-brand); }
 
@@ -86,9 +87,10 @@ body { font-variant-numeric: tabular-nums; }
   white-space: nowrap;
   border-bottom: 3px solid transparent;
   margin-top: 3px;
+  transition: color var(--t-fast, 120ms ease), background var(--t-fast, 120ms ease);
 }
 .ng-nav a:hover { color: var(--ng-text); }
-.ng-nav a[aria-current="page"] { color: var(--ng-text); font-weight: 600; border-bottom-color: var(--ng-brand); text-shadow: 0 0 16px rgba(255, 45, 60, 0.35); }
+.ng-nav a[aria-current="page"] { color: var(--ng-text); font-weight: 600; border-bottom-color: var(--ng-brand); background: linear-gradient(180deg, transparent 52%, rgba(255, 45, 60, 0.14) 100%); text-shadow: 0 0 16px rgba(255, 45, 60, 0.35); }
 
 .ng-header-spacer { flex-grow: 1; }
 .ng-freshness { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-base); color: var(--ng-muted); white-space: nowrap; }
@@ -161,9 +163,10 @@ body { font-variant-numeric: tabular-nums; }
   min-height: calc(100vh - var(--ng-header-h));
   background-color: var(--ng-bg);
   background-image:
-    radial-gradient(ellipse 80% 35% at 50% -10%, rgba(45, 226, 230, 0.06), transparent 65%),
-    radial-gradient(rgba(133, 147, 190, 0.08) 1px, transparent 1px);
-  background-size: 100% 100%, 24px 24px;
+    radial-gradient(ellipse 72% 30% at 20% -6%, rgba(255, 45, 60, 0.08), transparent 60%),
+    radial-gradient(ellipse 75% 35% at 75% -8%, rgba(45, 226, 230, 0.08), transparent 65%),
+    radial-gradient(rgba(133, 147, 190, 0.09) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
   color: var(--ng-text);
   font-family: var(--ng-font-body);
   letter-spacing: normal;
@@ -177,11 +180,13 @@ body { font-variant-numeric: tabular-nums; }
 
 /* Panel / cartão padrão */
 .ng-panel {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, transparent 38%), var(--ng-card);
-  border: 1px solid rgba(58, 74, 130, 0.45);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 38%), var(--ng-card);
+  border: 1px solid rgba(58, 74, 130, 0.5);
   border-radius: var(--ng-radius-card);
   padding: var(--space-5) var(--space-6);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 32px -18px rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 36px -20px rgba(0, 0, 0, 0.85);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -189,7 +194,20 @@ body { font-variant-numeric: tabular-nums; }
   min-width: 0;
   color: var(--ng-text);
   font-family: var(--ng-font-body);
+  transition: border-color .2s ease;
 }
+.ng-panel::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  width: 36px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--ng-brand), var(--ng-reference));
+  opacity: 0.72;
+  pointer-events: none;
+}
+.ng-panel:hover { border-color: rgba(82, 105, 178, 0.65); }
 .ng-panel[data-density="compact"] { padding: var(--space-4) var(--space-5); gap: var(--space-1); }
 .ng-panel-head { display: flex; align-items: flex-start; gap: var(--space-3); }
 .ng-panel-head-text { min-width: 0; }
@@ -224,8 +242,22 @@ body { font-variant-numeric: tabular-nums; }
 .ng-button:focus-visible, .ng-segmented button:focus-visible, .ng-nav a:focus-visible, button.ng-chip:focus-visible { outline: 2px solid var(--ng-reference); outline-offset: 2px; }
 
 /* SegmentedControl */
-.ng-segmented { display: inline-flex; gap: 4px; padding: 3px; background: var(--ng-header); border: 1px solid var(--ng-border); border-radius: var(--ng-radius-control); flex-shrink: 0; }
+.ng-segmented { position: relative; isolation: isolate; display: inline-flex; gap: 4px; padding: 3px; background: var(--ng-header); border: 1px solid var(--ng-border); border-radius: var(--ng-radius-control); flex-shrink: 0; }
+.ng-segmented-thumb {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: calc(100% - 6px);
+  border-radius: var(--ng-radius-segment);
+  background: linear-gradient(180deg, #2B3966 0%, #1F2A4D 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 240ms var(--t-ease-out, cubic-bezier(0.22, 1, 0.36, 1)), width 240ms var(--t-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
 .ng-segmented button {
+  position: relative;
+  z-index: 1;
   height: 28px;
   padding: 0 12px;
   border: 0;
@@ -242,6 +274,7 @@ body { font-variant-numeric: tabular-nums; }
 .ng-segmented button:hover:not([aria-pressed="true"]) { color: var(--ng-text); }
 .ng-segmented button:active:not(:disabled) { transform: scale(0.96); }
 .ng-segmented button[aria-pressed="true"] { background: var(--ng-selected); color: var(--ng-text); font-weight: 600; }
+.ng-segmented[data-has-thumb="true"] button[aria-pressed="true"] { background: transparent; }
 
 /* SelectPill: <select> nativo com a aparência do seletor do mockup (texto + ▾ apagado). */
 .ng-select { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; }
@@ -327,13 +360,16 @@ button.ng-chip[data-variant="pill"]:hover { border-color: var(--ng-tooltip-borde
   --kpi-accent: var(--ng-soft);
   --mx: 50%;
   --my: 50%;
+  --rx: 0deg;
+  --ry: 0deg;
+  --ty: 0px;
   position: relative;
   overflow: hidden;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.028) 0%, transparent 45%), var(--ng-card);
-  border: 1px solid rgba(58, 74, 130, 0.45);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, transparent 45%), var(--ng-card);
+  border: 1px solid rgba(58, 74, 130, 0.52);
   border-radius: var(--ng-radius-card);
   padding: 14px 16px 14px 26px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 26px -18px rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 14px 30px -18px rgba(0, 0, 0, 0.82);
   box-sizing: border-box;
   height: 168px;
   display: flex;
@@ -342,7 +378,9 @@ button.ng-chip[data-variant="pill"]:hover { border-color: var(--ng-tooltip-borde
   min-width: 0;
   color: var(--ng-text);
   font-family: var(--ng-font-body);
-  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+  transform: perspective(700px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--ty));
+  transition: transform .16s var(--t-ease-out, ease), border-color .18s ease, box-shadow .18s ease;
+  will-change: transform;
 }
 .ng-kpi::before {
   content: "";
@@ -350,20 +388,32 @@ button.ng-chip[data-variant="pill"]:hover { border-color: var(--ng-tooltip-borde
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(240px circle at var(--mx) var(--my), color-mix(in srgb, var(--kpi-accent) 13%, transparent), transparent 70%);
-  transition: opacity .22s ease;
+  background: radial-gradient(240px circle at var(--mx) var(--my), color-mix(in srgb, var(--kpi-accent) 24%, transparent), transparent 70%);
+  transition: opacity .2s ease;
+}
+.ng-kpi::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--kpi-accent) 65%, transparent), transparent 70%);
+  opacity: 0.65;
+  pointer-events: none;
 }
 .ng-kpi:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--kpi-accent) 48%, var(--ng-border));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 16px 32px -18px rgba(0, 0, 0, 0.85);
+  border-color: color-mix(in srgb, var(--kpi-accent) 62%, var(--ng-border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 18px 36px -18px rgba(0, 0, 0, 0.92), 0 0 24px -14px color-mix(in srgb, var(--kpi-accent) 45%, transparent);
 }
 .ng-kpi:hover::before { opacity: 1; }
 .ng-kpi[data-category="sports"] { --kpi-accent: var(--ng-sports); }
 .ng-kpi[data-category="formula"] { --kpi-accent: var(--ng-formula); }
 .ng-kpi[data-category="road"] { --kpi-accent: var(--ng-road); }
 .ng-kpi[data-auto-height] { height: auto; }
-.ng-kpi-accent { position: absolute; left: 10px; top: 14px; bottom: 14px; width: 4px; border-radius: var(--radius-sm); background: var(--kpi-accent); box-shadow: 0 0 12px color-mix(in srgb, var(--kpi-accent) 55%, transparent); }
+.ng-kpi-accent { position: absolute; left: 10px; top: 14px; bottom: 14px; width: 4px; border-radius: var(--radius-sm); background: var(--kpi-accent); box-shadow: 0 0 18px color-mix(in srgb, var(--kpi-accent) 70%, transparent); }
+.ng-spark-line { stroke-dasharray: 320; animation: t-spark-draw 650ms var(--t-ease-out, ease-out) both; }
+.ng-spark-beacon { transform-box: fill-box; transform-origin: center; animation: t-beacon-ping 2s ease-out infinite; }
 /* Mobile.dc.html: cartão mais compacto (padding 12px, barra a 8px da borda). */
 @media (max-width: 760px) {
   .ng-kpi { padding: 12px 12px 12px 22px; gap: 3px; height: auto; }

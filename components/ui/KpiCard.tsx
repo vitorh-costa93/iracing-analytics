@@ -55,11 +55,11 @@ function Sparkline({ spark, category }: { spark: KpiSparkline; category: KpiCate
         </defs>
         {areaD && <path d={areaD} fill={`url(#${gradId})`} />}
         {spark.previous && <polyline points={linePoints(spark.previous, lo, hi, count)} fill="none" stroke={PREVIOUS_COLOR} strokeWidth={1.8} strokeLinejoin="round" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />}
-        <polyline points={curPts} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        <polyline className="ng-spark-line" points={curPts} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         {end && (
           <>
-            <circle cx={end.x} cy={end.y} r={4} fill={color} fillOpacity={0.28} />
-            <circle cx={end.x} cy={end.y} r={2} fill={color} />
+            <circle className="ng-spark-beacon" cx={end.x} cy={end.y} r={4} fill={color} fillOpacity={0.32} />
+            <circle cx={end.x} cy={end.y} r={2.2} fill={color} />
           </>
         )}
       </>
@@ -76,7 +76,7 @@ function Sparkline({ spark, category }: { spark: KpiSparkline; category: KpiCate
           </linearGradient>
         </defs>
         {areaD && <path d={areaD} fill={`url(#${gradId})`} />}
-        <path d={d} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+        <path className="ng-spark-line" d={d} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
       </>
     );
   } else {
@@ -107,12 +107,28 @@ export function KpiCard({ category, label, value, badge, trend, trendTone = "neu
 
   function handleMouseMove(e: MouseEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--mx", `${Math.round(e.clientX - rect.left)}px`);
-    e.currentTarget.style.setProperty("--my", `${Math.round(e.clientY - rect.top)}px`);
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    e.currentTarget.style.setProperty("--mx", `${Math.round(x)}px`);
+    e.currentTarget.style.setProperty("--my", `${Math.round(y)}px`);
+    const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reduced && rect.width > 0 && rect.height > 0) {
+      const rx = ((0.5 - y / rect.height) * 5).toFixed(2);
+      const ry = ((x / rect.width - 0.5) * 5).toFixed(2);
+      e.currentTarget.style.setProperty("--rx", `${rx}deg`);
+      e.currentTarget.style.setProperty("--ry", `${ry}deg`);
+      e.currentTarget.style.setProperty("--ty", "-3px");
+    }
+  }
+
+  function handleMouseLeave(e: MouseEvent<HTMLDivElement>) {
+    e.currentTarget.style.setProperty("--rx", "0deg");
+    e.currentTarget.style.setProperty("--ry", "0deg");
+    e.currentTarget.style.setProperty("--ty", "0px");
   }
 
   return (
-    <div className="ng-kpi" data-category={category} data-auto-height={autoHeight ? "" : undefined} title={title} onMouseMove={handleMouseMove}>
+    <div className="ng-kpi" data-category={category} data-auto-height={autoHeight ? "" : undefined} title={title} onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave}>
       <span className="ng-kpi-accent" aria-hidden />
       <div className="ng-kpi-label">{label}</div>
       <div className="ng-kpi-value-row">

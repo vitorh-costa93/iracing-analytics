@@ -22,7 +22,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
   const items = useMemo<CommandItem[]>(() => [
     { id: "overview", label: "Visão Geral", description: "KPIs da temporada, Race Survival e últimas corridas", icon: LayoutDashboard, run: () => router.push("/") },
     { id: "debrief", label: "Deep Dive · Race Debrief", description: "Análise curva a curva, consistência e campo da corrida", icon: Activity, run: () => router.push("/telemetry?tab=debrief") },
-    { id: "compare", label: "Deep Dive · Comparação de carros", description: "Diferença entre carros por trecho e evolução do gap", icon: GitCompare, run: () => router.push("/telemetry?tab=compare") },
+    { id: "compare", label: "Deep Dive · Comparação de carros", description: "Diferença entre carros por trecho e evolução do gap", icon: GitCompare, run: () => router.push("/telemetry?tab=cars") },
     { id: "history", label: "Deep Dive · Histórico", description: "Matriz Ritmo × Conversão e histórico por pista/carro", icon: History, run: () => router.push("/telemetry?tab=history") },
     { id: "setup", label: "Setup Lab", description: "Engenheiro de pista, comparador A/B e Assistente IA", icon: SlidersHorizontal, run: () => router.push("/setup") },
     { id: "sync", label: "Atualizar dados", description: "Revalidar resultados e telemetria das fontes", icon: RefreshCw, run: () => { void runDataSync(); } },

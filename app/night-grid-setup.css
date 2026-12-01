@@ -156,8 +156,9 @@
 }
 
 /* Chatbot Assistente IA (popup centralizado largo) */
-.ngsa-trigger { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--ng-tooltip-border); border-radius: var(--ng-radius-control); background: var(--ng-card-2); color: var(--ng-text); font-family: var(--ng-font-body); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: border-color .15s ease, background-color .15s ease; }
-.ngsa-trigger:hover { border-color: var(--ng-reference); background: var(--ng-selected); }
+.ngsa-trigger { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border: 1px solid rgba(45, 226, 230, 0.52); border-radius: var(--ng-radius-control); background: linear-gradient(135deg, rgba(45, 226, 230, 0.16) 0%, rgba(180, 140, 255, 0.16) 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 18px -6px rgba(45, 226, 230, 0.45); color: var(--ng-text); font-family: var(--ng-font-body); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: border-color .15s ease, box-shadow .15s ease, transform var(--t-fast, 120ms ease); }
+.ngsa-trigger:hover { border-color: var(--ng-reference); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 0 22px -4px rgba(45, 226, 230, 0.65); }
+.ngsa-trigger:active { transform: scale(0.96); }
 .ngsa-trigger svg { color: var(--ng-reference); }
 
 .ngsa-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(4, 7, 15, 0.72); backdrop-filter: blur(3px); }

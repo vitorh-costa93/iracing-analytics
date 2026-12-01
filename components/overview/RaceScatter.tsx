@@ -83,12 +83,18 @@ export default function RaceScatter({ points, tall = false }: { points: RaceScat
           <line x1={x0} x2={x1} y1={y(hovered.delta)} y2={y(hovered.delta)} stroke="var(--ng-reference)" strokeOpacity={0.38} strokeDasharray="3 3" />
         </g>
       )}
-      {plottable.map((p) => {
+      {plottable.map((p, index) => {
         const active = hovered?.id === p.id;
         return (
           <g key={p.id}>
             {active && <circle cx={x(p.durationMinutes)} cy={y(p.delta)} r={11} fill={p.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"} fillOpacity={0.22} pointerEvents="none" />}
-            <circle cx={x(p.durationMinutes)} cy={y(p.delta)} r={active ? 6.5 : 5} fill={p.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"} fillOpacity={0.92} stroke={active ? "#FFFFFF" : "none"} strokeWidth={active ? 2 : 0} />
+            <circle cx={x(p.durationMinutes)} cy={y(p.delta)} r={active ? 6.5 : 5} fill={p.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"} fillOpacity={0.92} stroke={active ? "#FFFFFF" : "none"} strokeWidth={active ? 2 : 0}
+              style={{
+                transformBox: "fill-box",
+                transformOrigin: "center",
+                animation: `t-dot-pop 260ms var(--t-ease-out, ease-out) ${Math.min(index * 12, 320)}ms both`,
+                transition: "r 140ms ease",
+              }} />
             <circle cx={x(p.durationMinutes)} cy={y(p.delta)} r={13} fill="transparent" style={{ cursor: "pointer" }}
               onMouseEnter={() => setHovered(p)} onMouseLeave={() => setHovered(null)}
               onClick={() => setHovered((e) => (e?.id === p.id ? null : p))} />
