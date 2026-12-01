@@ -62,7 +62,7 @@ static class Ibt
         var initialTime = V("SessionTime"); if (!double.IsFinite(initialTime)) throw new InvalidDataException("ibt_time");
         origin = origin.AddSeconds(-initialTime);
         var csv = new StringBuilder(); int lap = -1, session = -1, samples = 0; double first = 0, firstDist = 1, lastDist = 0, fuelStart = double.NaN, fuelEnd = double.NaN, incStart = double.NaN, incEnd = double.NaN, sampled = double.NegativeInfinity; bool pit = false, invalid = false, overtake = false;
-        byte[]? Finish(double boundaryTime, bool crossed)
+        (string sessionType, int sessionNum, double lapTime, bool clean, byte[] payload)? Finish(double boundaryTime, bool crossed)
         {
             if (!crossed || samples < 30 || firstDist > .03 || lastDist < .97 || boundaryTime - first < 10 || invalid) return null;
             var raw = Encoding.UTF8.GetBytes(csv.ToString()); if (raw.Length > 2 * 1024 * 1024) throw new InvalidDataException("csv_size");
@@ -82,15 +82,20 @@ static class Ibt
             var sessionBlock = Regex.Match(yaml, @"(?ms)^\s*- SessionNum: " + session + @"\r?\n(?<body>.*?)(?=^\s*- SessionNum:|\z)").Groups["body"].Value;
             var kind = Get(sessionBlock, "SessionType");
             if (!reference && offlineSub && kind is not ("Practice" or "Offline Testing")) throw new InvalidDataException("ibt_offline_session");
-            metadata["sessionType"] = kind is "Practice" or "Offline Testing" ? "Practice" : kind is "Race" ? kind : kind is "Qualify" or "Lone Qualify" or "Open Qualify" ? "Qualify" : throw new InvalidDataException("ibt_session_type");
+            var sessionType = kind is "Practice" or "Offline Testing" ? "Practice" : kind is "Race" ? kind : kind is "Qualify" or "Lone Qualify" or "Open Qualify" ? "Qualify" : throw new InvalidDataException("ibt_session_type");
+            metadata["sessionType"] = sessionType;
             foreach (var k in new[] { "SeasonYear", "SeasonQuarter" }) if (int.TryParse(Get(yaml, k), out var val) && val > 0) metadata[char.ToLowerInvariant(k[0]) + k[1..]] = val;
             if (int.TryParse(Get(yaml, "TrackID"), out var trackId) && trackId > 0) metadata["nativeTrackId"] = trackId;
             if (int.TryParse(Get(driver, "CarID"), out var carId) && carId > 0) metadata["nativeCarId"] = carId;
             if (Get(driver, "CarPath") is { Length: > 0 } carPath) metadata["carPath"] = carPath;
             int? incidents = double.IsFinite(incStart) && incEnd >= incStart ? (int)(incEnd - incStart) : null;
             double? Finite(double x) => double.IsFinite(x) ? x : null;
-            return JsonSerializer.SerializeToUtf8Bytes(new { version = 1, kind = "telemetry", key = Hash(Encoding.UTF8.GetBytes($"{sub}:{customer}:{session}:{lap}")), metadata, lap = new { number = lap, time = boundaryTime - first, clean = !pit && fields.ContainsKey("OnPitRoad") && incidents == 0, overtake, incidents, fuelLevel = Finite(fuelEnd), fuelUsed = fuelStart >= fuelEnd ? Finite(fuelStart - fuelEnd) : null, csvGzipBase64 = Convert.ToBase64String(compressed) } });
+            var isClean = !pit && fields.ContainsKey("OnPitRoad") && incidents == 0;
+            var lapTime = boundaryTime - first;
+            var payload = JsonSerializer.SerializeToUtf8Bytes(new { version = 1, kind = "telemetry", key = Hash(Encoding.UTF8.GetBytes($"{sub}:{customer}:{session}:{lap}")), metadata, lap = new { number = lap, time = lapTime, clean = isClean, overtake, incidents, fuelLevel = Finite(fuelEnd), fuelUsed = fuelStart >= fuelEnd ? Finite(fuelStart - fuelEnd) : null, csvGzipBase64 = Convert.ToBase64String(compressed) } });
+            return (sessionType, session, lapTime, isClean, payload);
         }
+        var collected = new List<(string sessionType, int sessionNum, double lapTime, bool clean, byte[] payload)>();
         stream.Position = start;
         for (var n = 0; n < records; n++)
         {
@@ -98,7 +103,7 @@ static class Ibt
             if (!double.IsFinite(time) || !double.IsFinite(dist) || dist < 0 || dist > 1 || nextLap < 1) continue;
             if (nextLap != lap || nextSession != session)
             {
-                var output = Finish(time, nextSession == session && nextLap == lap + 1); if (output is not null) yield return output;
+                var output = Finish(time, nextSession == session && nextLap == lap + 1); if (output is not null) collected.Add(output.Value);
                 lap = nextLap; session = nextSession; first = time; firstDist = dist; samples = 0; sampled = double.NegativeInfinity; pit = invalid = overtake = false; fuelStart = V("FuelLevel"); incStart = V("PlayerCarMyIncidentCount");
                 csv.Clear().Append("LapDistPct,").AppendJoin(',', Channels).Append('\n');
             }
@@ -110,5 +115,19 @@ static class Ibt
             csv.Append('\n'); if (csv.Length > 2 * 1024 * 1024) throw new InvalidDataException("csv_size");
         }
         // The last segment has no observed finish crossing and is deliberately not uploaded.
+        foreach (var item in collected)
+        {
+            if (reference || item.sessionType == "Race") yield return item.payload;
+        }
+        if (!reference)
+        {
+            foreach (var group in collected.Where(x => x.sessionType != "Race").GroupBy(x => (x.sessionNum, x.sessionType)))
+            {
+                foreach (var item in group.OrderByDescending(x => x.clean).ThenBy(x => x.lapTime).Take(12))
+                {
+                    yield return item.payload;
+                }
+            }
+        }
     }
 }

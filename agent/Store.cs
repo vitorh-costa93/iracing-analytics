@@ -18,6 +18,7 @@ sealed class State
     public int DailyLimit { get; set; } = 60;
     public int Successes { get; set; }
     public DateTimeOffset Next { get; set; }
+    public DateTimeOffset TelemetryBlockedUntil { get; set; }
     public bool AuthPaused { get; set; }
     public bool ExperimentalExport { get; set; }
     public bool ExportMigrated { get; set; }
@@ -303,6 +304,7 @@ sealed class Store
         while (recent.TryPeek(out var t) && t < now.AddMinutes(-1)) recent.Dequeue();
         var dailyCap = BackfillMode ? 3000 : Math.Clamp(State.DailyLimit, 1, 128);
         var budgetFull = recent.Count >= 10 || State.Requests >= dailyCap;
+        var blockedTelemetry = false;
         // Race results are few and tiny (no Storage/Egress cost): never block them behind telemetry backlog.
         foreach (var file in Directory.EnumerateFiles(Path.Combine(Root, "queue"), "*.json").OrderBy(Priority).ThenBy(f => new FileInfo(f).CreationTimeUtc))
         {
@@ -311,6 +313,7 @@ sealed class Store
             var payload = await File.ReadAllBytesAsync(file, cancellation);
             var setup = IsSetup(Head(file));
             var exempt = setup || Priority(file) == 0;
+            if (!exempt && State.TelemetryBlockedUntil > now) { blockedTelemetry = true; continue; }
             if (!exempt && budgetFull) { Status = "Limite de requests atingido"; return; }
             if (!exempt && !BackfillMode && State.Bytes + payload.Length > 25L * 1024 * 1024) { Status = "Limite de 25 MiB/dia atingido"; return; }
             if (!exempt) { State.Requests++; State.Bytes += payload.Length; recent.Enqueue(now); }
@@ -326,10 +329,11 @@ sealed class Store
                 { File.Move(file, Path.Combine(Root, "quarantine", key + ".json"), true); State.Attempts.Remove(key); if (State.ReferencePayloads.Remove(key, out var target)) State.References.Remove(target); Status = "Payload em quarentena; revisão manual"; }
                 else if (response.StatusCode == HttpStatusCode.TooManyRequests)
                 {
-                    var retry = response.Headers.RetryAfter; var delay=retry?.Delta??(retry?.Date-now)??TimeSpan.FromHours(1);
-                    var leased=false;try {using var body=JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation));leased=body.RootElement.TryGetProperty("status",out var status)&&status.GetString()=="busy";}catch(JsonException){}
-                    if(leased){attempt.Next=now+(delay<TimeSpan.FromSeconds(120)?TimeSpan.FromSeconds(120):delay);State.Attempts[key]=attempt;Status="Outro envio desta volta está em andamento; fila preservada";}
-                    else {State.Next=now+(delay<TimeSpan.FromHours(1)?TimeSpan.FromHours(1):delay);Status="Servidor limitou envios";}
+                    var retry = response.Headers.RetryAfter; var delay = retry?.Delta ?? (retry?.Date - now) ?? TimeSpan.FromHours(1);
+                    var rateStatus = ""; try { using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation)); if (body.RootElement.TryGetProperty("status", out var statusProp)) rateStatus = statusProp.GetString() ?? ""; } catch (JsonException) { }
+                    if (rateStatus == "busy") { attempt.Next = now + (delay < TimeSpan.FromSeconds(120) ? TimeSpan.FromSeconds(120) : delay); State.Attempts[key] = attempt; Status = "Outro envio desta volta está em andamento; fila preservada"; }
+                    else if (rateStatus is "storage" or "budget") { State.TelemetryBlockedUntil = now + (delay < TimeSpan.FromHours(1) ? TimeSpan.FromHours(1) : delay); Status = rateStatus == "storage" ? "Storage do servidor cheio; resultados/setups liberados" : "Servidor limitou envios de telemetria"; }
+                    else { State.Next = now + (delay < TimeSpan.FromHours(1) ? TimeSpan.FromHours(1) : delay); Status = "Servidor limitou envios"; }
                 }
                 else Retry();
             }
@@ -337,8 +341,9 @@ sealed class Store
             catch (TaskCanceledException) when (!cancellation.IsCancellationRequested) { Retry(); }
             finally { Save(); }
             return;
-            void Retry() { attempt.Count++; attempt.Next = now.AddSeconds(Math.Min(3600, Math.Pow(2, Math.Min(attempt.Count, 11)) * 5 + Random.Shared.Next(10))); State.Attempts[key] = attempt; Status = "Offline/falha temporária; fila preservada"; }
+            void Retry() { attempt.Count++; attempt.Next = now + TimeSpan.FromSeconds(Math.Min(3600, Math.Pow(2, Math.Min(attempt.Count, 11)) * 5 + Random.Shared.Next(10))); State.Attempts[key] = attempt; Status = "Offline/falha temporária; fila preservada"; }
         }
+        if (blockedTelemetry) Status = "Aguardando janela de telemetria";
     }
 }
 
