@@ -50,6 +50,18 @@ export default function RaceScatter({ points, tall = false }: { points: RaceScat
 
   return (
     <svg ref={svgRef} className="ngo-scatter" viewBox={`0 0 ${vw} ${vh}`} role="img" aria-label="Dispersão entre duração da corrida e variação de iRating">
+      <defs>
+        <linearGradient id="ngo-scatter-gain" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--ng-gain)" stopOpacity="0.08" />
+          <stop offset="100%" stopColor="var(--ng-gain)" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id="ngo-scatter-loss" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--ng-loss)" stopOpacity="0" />
+          <stop offset="100%" stopColor="var(--ng-loss)" stopOpacity="0.08" />
+        </linearGradient>
+      </defs>
+      <rect x={x0} y={y0} width={Math.max(0, x1 - x0)} height={Math.max(0, (y0 + y1) / 2 - y0)} fill="url(#ngo-scatter-gain)" pointerEvents="none" />
+      <rect x={x0} y={(y0 + y1) / 2} width={Math.max(0, x1 - x0)} height={Math.max(0, y1 - (y0 + y1) / 2)} fill="url(#ngo-scatter-loss)" pointerEvents="none" />
       {[-1, -0.5, 0, 0.5, 1].map((r) => (
         <g key={r}>
           <line x1={x0 - 4} x2={vw - 10} y1={y(maxY * r)} y2={y(maxY * r)} stroke={r === 0 ? "#5C6A9E" : "var(--ng-line)"} strokeWidth={1} />
@@ -65,11 +77,18 @@ export default function RaceScatter({ points, tall = false }: { points: RaceScat
           </g>
         );
       })}
+      {hovered && (
+        <g pointerEvents="none">
+          <line x1={x(hovered.durationMinutes)} x2={x(hovered.durationMinutes)} y1={y0} y2={y1} stroke="var(--ng-reference)" strokeOpacity={0.38} strokeDasharray="3 3" />
+          <line x1={x0} x2={x1} y1={y(hovered.delta)} y2={y(hovered.delta)} stroke="var(--ng-reference)" strokeOpacity={0.38} strokeDasharray="3 3" />
+        </g>
+      )}
       {plottable.map((p) => {
         const active = hovered?.id === p.id;
         return (
           <g key={p.id}>
-            <circle cx={x(p.durationMinutes)} cy={y(p.delta)} r={active ? 6.5 : 5} fill={p.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"} fillOpacity={0.9} stroke={active ? "#FFFFFF" : "none"} strokeWidth={active ? 2 : 0} />
+            {active && <circle cx={x(p.durationMinutes)} cy={y(p.delta)} r={11} fill={p.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"} fillOpacity={0.22} pointerEvents="none" />}
+            <circle cx={x(p.durationMinutes)} cy={y(p.delta)} r={active ? 6.5 : 5} fill={p.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"} fillOpacity={0.92} stroke={active ? "#FFFFFF" : "none"} strokeWidth={active ? 2 : 0} />
             <circle cx={x(p.durationMinutes)} cy={y(p.delta)} r={13} fill="transparent" style={{ cursor: "pointer" }}
               onMouseEnter={() => setHovered(p)} onMouseLeave={() => setHovered(null)}
               onClick={() => setHovered((e) => (e?.id === p.id ? null : p))} />
@@ -78,10 +97,11 @@ export default function RaceScatter({ points, tall = false }: { points: RaceScat
       })}
       {hovered && tip && (
         <g pointerEvents="none">
-          <rect x={tip.x} y={tip.y} width={214} height={48} rx={6} fill="var(--ng-header)" stroke="var(--ng-tooltip-border)" />
-          <text x={tip.x + 10} y={tip.y + 16} fontSize={11.5} fontWeight={600} fill={hovered.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"}>{signedNumber(hovered.delta)} iRating</text>
-          <text x={tip.x + 10} y={tip.y + 30} fontSize={10} fill="var(--ng-text-2)">{hovered.durationMinutes.toFixed(1).replace(".", ",")} min · {hovered.car.length > 26 ? hovered.car.slice(0, 25) + "…" : hovered.car}</text>
-          <text x={tip.x + 10} y={tip.y + 42} fontSize={10} fill="var(--ng-muted)">{hovered.track.length > 26 ? hovered.track.slice(0, 25) + "…" : hovered.track} · {new Date(hovered.startedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</text>
+          <rect x={tip.x} y={tip.y} width={214} height={50} rx={6} fill="var(--ng-header)" fillOpacity={0.96} stroke="var(--ng-tooltip-border)" />
+          <rect x={tip.x + 1} y={tip.y + 1} width={212} height={2.5} rx={1.5} fill={hovered.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"} />
+          <text x={tip.x + 10} y={tip.y + 17} fontSize={11.5} fontWeight={600} fill={hovered.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"}>{signedNumber(hovered.delta)} iRating</text>
+          <text x={tip.x + 10} y={tip.y + 31} fontSize={10} fill="var(--ng-text-2)">{hovered.durationMinutes.toFixed(1).replace(".", ",")} min · {hovered.car.length > 26 ? hovered.car.slice(0, 25) + "…" : hovered.car}</text>
+          <text x={tip.x + 10} y={tip.y + 43} fontSize={10} fill="var(--ng-muted)">{hovered.track.length > 26 ? hovered.track.slice(0, 25) + "…" : hovered.track} · {new Date(hovered.startedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</text>
         </g>
       )}
       <text x={14} y={(y0 + y1) / 2} fontSize={11} fill="var(--ng-soft)" transform={`rotate(-90 14 ${(y0 + y1) / 2})`} textAnchor="middle">Δ iRating</text>

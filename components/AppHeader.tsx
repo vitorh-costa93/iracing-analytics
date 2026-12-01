@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Activity, LayoutDashboard, SlidersHorizontal } from "lucide-react";
+import { Activity, LayoutDashboard, Search, SlidersHorizontal } from "lucide-react";
+import CommandPalette from "@/components/CommandPalette";
 import { DATA_SYNC_DONE_EVENT, DATA_SYNC_PROGRESS_EVENT, runDataSync, type DataSyncDetail } from "@/lib/data-sync-action";
 import { initials, relativeAge } from "@/lib/freshness";
 import { refreshSyncStatus, useSyncStatus } from "@/lib/use-sync-status";
@@ -26,6 +27,18 @@ export default function AppHeader() {
   const [toast, setToast] = useState<DataSyncDetail | null>(null);
   // Relógio para "há X h" não congelar numa aba aberta por horas; 1 atualização por minuto, só local.
   const [now, setNow] = useState<number | null>(null);
+  const [cmdOpen, setCmdOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     setNow(Date.now());
@@ -85,6 +98,11 @@ export default function AppHeader() {
           ))}
         </nav>
         <div className="ng-header-spacer" />
+        <button type="button" className="ng-cmd-trigger" onClick={() => setCmdOpen(true)} aria-label="Abrir navegação rápida (Ctrl+K)">
+          <Search size={14} aria-hidden />
+          <span>Ir para…</span>
+          <kbd className="ng-kbd">Ctrl K</kbd>
+        </button>
         <div className="ng-freshness" title={freshnessTitle} aria-live="polite">
           <span className="ng-freshness-dot t-live-dot" aria-hidden />
           <span className="ng-freshness-text">{freshnessText}</span>
@@ -122,6 +140,7 @@ export default function AppHeader() {
           {!syncing && <button type="button" onClick={() => setToast(null)} aria-label="Fechar aviso">Fechar</button>}
         </div>
       )}
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
     </>
   );
 }

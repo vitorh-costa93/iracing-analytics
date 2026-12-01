@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ImagePlus, Send, Sparkles, Trash2, X } from "lucide-react";
+import { Check, Copy, ImagePlus, Send, Sparkles, Trash2, X } from "lucide-react";
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -96,6 +96,29 @@ export function SetupAssistantDrawer({
       messagesEndRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
     }
   }, [messages, isSending, open]);
+
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [thinkingMs, setThinkingMs] = useState(0);
+
+  useEffect(() => {
+    if (!isSending) {
+      setThinkingMs(0);
+      return;
+    }
+    const started = Date.now();
+    const id = window.setInterval(() => setThinkingMs(Date.now() - started), 100);
+    return () => window.clearInterval(id);
+  }, [isSending]);
+
+  async function copyMessage(index: number, content: string) {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedIdx(index);
+      window.setTimeout(() => setCopiedIdx((cur) => (cur === index ? null : cur)), 2000);
+    } catch {
+      // clipboard indisponível
+    }
+  }
 
   if (!open) return null;
 
@@ -271,11 +294,33 @@ export function SetupAssistantDrawer({
                   <span>{message.content}</span>
                 )}
               </div>
+              {message.role === "assistant" && (
+                <div className="ngsa-msg-actions">
+                  <button
+                    type="button"
+                    className="ngsa-copy-btn"
+                    data-copied={copiedIdx === index ? "true" : undefined}
+                    onClick={() => void copyMessage(index, message.content)}
+                    aria-label="Copiar resposta"
+                  >
+                    {copiedIdx === index ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
+                    <span>{copiedIdx === index ? "Copiado" : "Copiar"}</span>
+                  </button>
+                </div>
+              )}
             </div>
           ))}
 
           {isSending && (
-            <div className="ngsa-typing t-shimmer-text">Consultando sua base de setups e corridas…</div>
+            <div className="ngsa-typing" role="status" aria-live="polite">
+              <span className="ngsa-thinking-dots" aria-hidden>
+                <span className="ngsa-thinking-dot" />
+                <span className="ngsa-thinking-dot" />
+                <span className="ngsa-thinking-dot" />
+              </span>
+              <span className="t-shimmer-text">Consultando sua base de setups e corridas…</span>
+              <span className="ngsa-thinking-timer">{(thinkingMs / 1000).toFixed(1).replace(".", ",")}s</span>
+            </div>
           )}
 
           {error && (
@@ -303,7 +348,7 @@ export function SetupAssistantDrawer({
         )}
 
         <form
-          className="ngsa-footer"
+          className={`ngsa-footer${isSending ? " t-composer-loading" : ""}`}
           onSubmit={(event) => {
             event.preventDefault();
             void sendPrompt(input);

@@ -2,7 +2,7 @@
  * tokens e componentes base ficam em night-grid.css. Referência: docs/redesign-mockup/B.dc.html
  * (1440 px) e Mobile.dc.html (390 px). Prefixo ngo- = "night grid overview". */
 
-.ngo-main { max-width: 1680px; margin-inline: auto; width: 100%; }
+.ngo-main { max-width: none; }
 .ngo-banner { padding: 10px 14px; border: 1px solid var(--ng-tooltip-border); border-radius: var(--ng-radius-control); background: var(--ng-card); color: var(--ng-text-2); font-size: 13px; }
 .ngo-empty { padding: 28px 0; color: var(--ng-soft); font-size: var(--text-md); text-align: center; }
 .ngo-counter { font-size: var(--text-md); color: var(--ng-muted); }
@@ -79,7 +79,16 @@
 /* Últimas corridas */
 .ngo-races-panel { padding: 14px 20px; gap: 2px; }
 .ngo-races { display: flex; flex-direction: column; }
-.ngo-races-row { display: grid; grid-template-columns: 88px minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1.1fr) 92px 44px 44px 64px 36px; gap: 10px; padding: 0 8px; min-height: 34px; align-items: center; font-size: var(--text-md); border-bottom: 1px solid var(--ng-line); }
+.ngo-races-row { display: grid; grid-template-columns: 88px minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1.1fr) 92px 44px 44px 64px 36px; gap: 10px; padding: 0 8px; min-height: 36px; align-items: center; font-size: var(--text-md); border-bottom: 1px solid var(--ng-line); transition: background var(--t-fast, 120ms ease); }
+.ngo-races-row:not(.ngo-races-head):hover { background: rgba(255, 255, 255, 0.03); }
+.ngo-pos-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 22px; padding: 0 6px; border-radius: var(--ng-radius-tag); font-size: 12px; font-weight: 700; }
+.ngo-pos-badge[data-podium="1"] { background: rgba(255, 196, 46, 0.16); color: #FFD15C; border: 1px solid rgba(255, 209, 92, 0.35); }
+.ngo-pos-badge[data-podium="2"] { background: rgba(197, 208, 240, 0.14); color: #E2E9FA; border: 1px solid rgba(197, 208, 240, 0.32); }
+.ngo-pos-badge[data-podium="3"] { background: rgba(217, 130, 74, 0.16); color: #F0A373; border: 1px solid rgba(217, 130, 74, 0.32); }
+.ngo-delta-pill { display: inline-flex; align-items: center; justify-content: flex-end; height: 22px; padding: 0 7px; border-radius: var(--ng-radius-tag); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ngo-delta-pill[data-tone="gain"] { background: color-mix(in srgb, var(--ng-gain) 13%, transparent); color: var(--ng-gain); }
+.ngo-delta-pill[data-tone="loss"] { background: color-mix(in srgb, var(--ng-loss) 13%, transparent); color: var(--ng-loss); }
+.ngo-delta-pill[data-tone="neutral"] { color: var(--ng-muted); }
 .ngo-race-debrief-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--ng-radius-button); color: var(--ng-muted); border: 1px solid transparent; text-decoration: none; transition: color .15s, border-color .15s, background .15s, transform var(--t-fast, 120ms ease); }
 .ngo-race-debrief-btn:hover { color: var(--ng-reference); border-color: var(--ng-border); background: var(--ng-card-2); }
 .ngo-race-debrief-btn:active { transform: scale(0.96); }

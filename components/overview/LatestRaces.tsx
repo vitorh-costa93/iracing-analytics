@@ -33,8 +33,20 @@ export default function LatestRaces({ races }: { races: OverviewRace[] }) {
             {/* Melhor volta oficial da corrida já formatada. */}
             <div className="r ngo-races-best">{r.bestLap ?? "—"}</div>
             <div className="r ngo-races-grid">{r.startPosition ?? "—"}</div>
-            <div className="r ngo-races-pos">{r.finishPosition !== null ? `P${r.finishPosition}` : "—"}</div>
-            <div className="r ngo-races-delta" style={{ color: r.delta === null ? "var(--ng-muted)" : r.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)" }}>{r.delta === null ? "—" : signedNumber(r.delta)}</div>
+            <div className="r ngo-races-pos">
+              {r.finishPosition !== null ? (
+                r.finishPosition <= 3 ? (
+                  <span className="ngo-pos-badge" data-podium={r.finishPosition}>{`P${r.finishPosition}`}</span>
+                ) : (
+                  `P${r.finishPosition}`
+                )
+              ) : "—"}
+            </div>
+            <div className="r ngo-races-delta">
+              <span className="ngo-delta-pill" data-tone={r.delta === null ? "neutral" : r.delta >= 0 ? "gain" : "loss"}>
+                {r.delta === null ? "—" : signedNumber(r.delta)}
+              </span>
+            </div>
             <div className="r ngo-races-action">
               <Link
                 href={`/telemetry?tab=debrief&raceId=${r.id}`}
