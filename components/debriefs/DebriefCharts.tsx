@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { weekShort } from "@/lib/season-week";
 import type { PaceChart } from "@/lib/debrief-charts";
 import { LOSS_BINS } from "@/lib/debrief-charts";
@@ -59,12 +59,34 @@ export function LossTimingBars({ current, reference, referenceLabel }: { current
 
 /** "Δ de iRating por semana": uma barra por week, para cima (ganho) ou para baixo (perda) de uma linha zero. */
 export function WeekPressureBars({ weeks }: { weeks: Array<{ week: number; delta: number; races: number; severeLosses: number; cars?: string[]; tracks?: string[] }> }) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [inView, setInView] = useState(() => typeof IntersectionObserver === "undefined");
   const [activeWeek, setActiveWeek] = useState<number | null>(null);
   const max = Math.max(1, ...weeks.map((item) => Math.abs(item.delta)));
   const zeroPct = 46;
   const maxBarPct = 40;
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.15 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   return (
-    <div className="ngd-weeks">
+    <div ref={containerRef} className="ngd-weeks">
       <div className="ngd-weeks-zero" style={{ top: `${zeroPct}%` }} />
       {weeks.map((item, index) => {
         const hPct = Math.max(2, Math.round((Math.abs(item.delta) / max) * maxBarPct * 10) / 10);
@@ -85,6 +107,8 @@ export function WeekPressureBars({ weeks }: { weeks: Array<{ week: number; delta
               style={{
                 ...(item.delta >= 0 ? { top: `${zeroPct - hPct}%`, height: `${hPct}%` } : { top: `${zeroPct}%`, height: `${hPct}%` }),
                 transformOrigin: item.delta >= 0 ? "bottom" : "top",
+                animation: inView ? undefined : "none",
+                opacity: inView ? undefined : 0,
                 animationDelay: `${index * 28}ms`,
               }} />
             <div className="ngd-week-tip" data-align={align} role="tooltip">

@@ -12,7 +12,31 @@ export default function RaceScatter({ points, tall = false }: { points: RaceScat
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [size, setSize] = useState<{ w: number; h: number }>(() => (tall ? { w: 680, h: 290 } : { w: 860, h: 240 }));
   const [hovered, setHovered] = useState<Plottable | null>(null);
-  const plottable = useMemo(() => points.filter((p): p is Plottable => p.durationMinutes !== null), [points]);
+  const [inView, setInView] = useState(() => typeof IntersectionObserver === "undefined");
+  const plottable = useMemo(
+    () => points.filter((p): p is Plottable => p.durationMinutes !== null).sort((a, b) => a.durationMinutes - b.durationMinutes),
+    [points],
+  );
+  const seriesKey = useMemo(() => plottable.map((p) => p.id).join(","), [plottable]);
+
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.15 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [plottable.length]);
 
   useEffect(() => {
     const el = svgRef.current;
@@ -59,9 +83,22 @@ export default function RaceScatter({ points, tall = false }: { points: RaceScat
           <stop offset="0%" stopColor="var(--ng-loss)" stopOpacity="0" />
           <stop offset="100%" stopColor="var(--ng-loss)" stopOpacity="0.08" />
         </linearGradient>
+        <linearGradient id="ngo-scatter-sweep" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="var(--ng-reference)" stopOpacity="0" />
+          <stop offset="65%" stopColor="var(--ng-reference)" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="var(--ng-reference)" stopOpacity="0" />
+        </linearGradient>
+        <clipPath id="ngo-scatter-clip">
+          <rect x={x0} y={y0} width={Math.max(0, x1 - x0)} height={Math.max(0, y1 - y0)} />
+        </clipPath>
       </defs>
       <rect x={x0} y={y0} width={Math.max(0, x1 - x0)} height={Math.max(0, (y0 + y1) / 2 - y0)} fill="url(#ngo-scatter-gain)" pointerEvents="none" />
       <rect x={x0} y={(y0 + y1) / 2} width={Math.max(0, x1 - x0)} height={Math.max(0, y1 - (y0 + y1) / 2)} fill="url(#ngo-scatter-loss)" pointerEvents="none" />
+      {inView && (
+        <g clipPath="url(#ngo-scatter-clip)" pointerEvents="none">
+          <rect key={seriesKey} className="ngo-scatter-scan" x={x0 - 80} y={y0} width={80} height={Math.max(0, y1 - y0)} fill="url(#ngo-scatter-sweep)" />
+        </g>
+      )}
       {[-1, -0.5, 0, 0.5, 1].map((r) => (
         <g key={r}>
           <line x1={x0 - 4} x2={vw - 10} y1={y(maxY * r)} y2={y(maxY * r)} stroke={r === 0 ? "#5C6A9E" : "var(--ng-line)"} strokeWidth={1} />
@@ -85,15 +122,17 @@ export default function RaceScatter({ points, tall = false }: { points: RaceScat
       )}
       {plottable.map((p, index) => {
         const active = hovered?.id === p.id;
+        const opacity = hovered ? (active ? 1 : 0.25) : 0.92;
         return (
-          <g key={p.id}>
-            {active && <circle cx={x(p.durationMinutes)} cy={y(p.delta)} r={11} fill={p.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"} fillOpacity={0.22} pointerEvents="none" />}
-            <circle cx={x(p.durationMinutes)} cy={y(p.delta)} r={active ? 6.5 : 5} fill={p.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"} fillOpacity={0.92} stroke={active ? "#FFFFFF" : "none"} strokeWidth={active ? 2 : 0}
+          <g key={`${seriesKey}:${p.id}`}>
+            {active && <circle className="ng-spark-beacon" cx={x(p.durationMinutes)} cy={y(p.delta)} r={11} fill={p.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"} fillOpacity={0.28} pointerEvents="none" />}
+            <circle cx={x(p.durationMinutes)} cy={y(p.delta)} r={active ? 6.5 : 5} fill={p.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"} fillOpacity={opacity} stroke={active ? "#FFFFFF" : "none"} strokeWidth={active ? 2 : 0}
               style={{
                 transformBox: "fill-box",
                 transformOrigin: "center",
-                animation: `t-dot-pop 260ms var(--t-ease-out, ease-out) ${Math.min(index * 12, 320)}ms both`,
-                transition: "r 140ms ease",
+                opacity: inView ? undefined : 0,
+                animation: inView ? `t-dot-pop 280ms var(--t-ease-out, ease-out) ${Math.min(index * 14, 340)}ms both` : "none",
+                transition: "r 160ms ease, fill-opacity 160ms ease",
               }} />
             <circle cx={x(p.durationMinutes)} cy={y(p.delta)} r={13} fill="transparent" style={{ cursor: "pointer" }}
               onMouseEnter={() => setHovered(p)} onMouseLeave={() => setHovered(null)}
@@ -102,7 +141,7 @@ export default function RaceScatter({ points, tall = false }: { points: RaceScat
         );
       })}
       {hovered && tip && (
-        <g pointerEvents="none">
+        <g pointerEvents="none" style={{ animation: "t-fade-in 140ms ease-out both" }}>
           <rect x={tip.x} y={tip.y} width={214} height={50} rx={6} fill="var(--ng-header)" fillOpacity={0.96} stroke="var(--ng-tooltip-border)" />
           <rect x={tip.x + 1} y={tip.y + 1} width={212} height={2.5} rx={1.5} fill={hovered.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"} />
           <text x={tip.x + 10} y={tip.y + 17} fontSize={11.5} fontWeight={600} fill={hovered.delta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)"}>{signedNumber(hovered.delta)} iRating</text>
