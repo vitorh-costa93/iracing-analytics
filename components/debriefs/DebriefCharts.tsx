@@ -74,7 +74,13 @@ export function WeekPressureBars({ weeks }: { weeks: Array<{ week: number; delta
         const isOpen = activeWeek === item.week;
         return (
           <div className="ngd-weeks-col" key={item.week} data-open={isOpen ? "" : undefined}
-            onClick={() => setActiveWeek((cur) => (cur === item.week ? null : item.week))}>
+            role="button" tabIndex={0} aria-expanded={isOpen}
+            aria-label={`${weekShort(item.week)}: ${signedInt(item.delta)} iRating`}
+            onClick={() => setActiveWeek((cur) => (cur === item.week ? null : item.week))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setActiveWeek((cur) => (cur === item.week ? null : item.week)); }
+              else if (e.key === "Escape" && isOpen) setActiveWeek(null);
+            }}>
             <div className="ngd-weeks-bar" data-tone={item.delta >= 0 ? "gain" : "loss"}
               style={item.delta >= 0 ? { top: `${zeroPct - hPct}%`, height: `${hPct}%` } : { top: `${zeroPct}%`, height: `${hPct}%` }} />
             <div className="ngd-week-tip" data-align={align} role="tooltip">

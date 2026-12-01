@@ -79,8 +79,8 @@ export default function SectionPopup({ section, index, total, trace, referenceTr
   const whole = section.isSequence ? "na sequência toda" : "na curva toda";
 
   return (
-    <div className="ngt-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="ngt-popup" role="dialog" aria-modal="true" aria-labelledby="ngt-popup-title" data-category={category ?? undefined}>
+    <div className="ngt-backdrop t-backdrop-in" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="ngt-popup t-modal-in" role="dialog" aria-modal="true" aria-labelledby="ngt-popup-title" data-category={category ?? undefined}>
         <div className="ngt-popup-head">
           <div>
             <div className="ngt-popup-kicker">{section.isSequence ? "Sequência de curvas" : section.label}</div>

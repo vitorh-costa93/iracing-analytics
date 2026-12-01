@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Panel, SelectPill } from "@/components/ui";
+import { Panel, SelectPill, SkeletonPanel, StatePanel } from "@/components/ui";
 import SectionPopup from "@/components/telemetry/SectionPopup";
 import SectorWinnerMap, { type MapSegment, type OutlinePoint } from "@/components/telemetry/SectorWinnerMap";
 import GapEvolutionChart from "@/components/telemetry/GapEvolutionChart";
@@ -220,7 +220,7 @@ export default function CarCompareView() {
   const prev = useCallback(() => { if (openIndex > 0) setOpenId(sections[openIndex - 1].id); }, [openIndex, sections]);
   const next = useCallback(() => { if (openIndex >= 0 && openIndex < sections.length - 1) setOpenId(sections[openIndex + 1].id); }, [openIndex, sections]);
 
-  if (loadingList && !seasonsSource) return <div className="ngt-state">Buscando temporadas e pistas onde você andou com mais de um carro…</div>;
+  if (loadingList && !seasonsSource) return <SkeletonPanel cards={2} rows={4} label="Buscando temporadas e pistas onde você andou com mais de um carro…" />;
 
   const seasonValue = season === "auto" ? seasonsSource?.selectedSeasonId ?? "all" : season;
   const seasonOptions = [...(seasonsSource?.seasons ?? []).map((item) => ({ value: item.seasonId, label: item.seasonName })), { value: "all", label: "Todas as temporadas" }];
@@ -272,11 +272,20 @@ export default function CarCompareView() {
       </div>
 
       {!trackOptions.length ? (
-        <div className="ngt-state">Nenhuma pista com voltas válidas de dois ou mais carros de {category === "gtp" ? "GTP" : "GT3"} {seasonValue !== "all" ? "nesta temporada" : "ainda"}.{seasonValue !== "all" && <button type="button" className="ngt-link-button" onClick={() => setSeason("all")}>Ver todas as temporadas</button>}</div>
+        <StatePanel
+          tone="empty"
+          title={`Nenhuma pista com dois carros de ${category === "gtp" ? "GTP" : "GT3"}`}
+          description={seasonValue !== "all" ? "Ainda não há voltas válidas com dois carros nesta temporada." : "Ainda não há voltas válidas com dois carros."}
+          action={seasonValue !== "all" ? <button type="button" className="ng-button" onClick={() => setSeason("all")}>Ver todas as temporadas</button> : undefined}
+        />
       ) : loadingData ? (
-        <div className="ngt-state">Separando as voltas plausíveis de cada carro e conferindo o GPS…</div>
+        <SkeletonPanel cards={3} rows={5} label="Separando as voltas plausíveis de cada carro e conferindo o GPS…" />
       ) : !cars.length ? (
-        <div className="ngt-state">{data?.message ?? error ?? "Sem dados suficientes para essa pista."}</div>
+        <StatePanel
+          tone={error ? "error" : "empty"}
+          title={error ? "Erro ao comparar carros" : "Sem dados suficientes para essa pista"}
+          description={data?.message ?? error ?? undefined}
+        />
       ) : (
         <>
           <div className="ngc-top">

@@ -101,6 +101,7 @@
 .ngr-best-brake { fill: none; stroke: var(--ng-loss); stroke-width: 1.8; stroke-linejoin: round; }
 .ngr-best-throttle { fill: none; stroke: var(--ng-gain); stroke-width: 1.8; stroke-linejoin: round; }
 .ngr-best-ref { stroke-width: 1.4; stroke-dasharray: 4 3; opacity: .8; }
+.ngr-best-readout { font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--ng-muted); min-height: 16px; margin-top: 4px; }
 .ngr-best-map { height: 170px; display: flex; min-width: 0; }
 
 /* voltas descartadas */
@@ -160,7 +161,7 @@
    pra manter o painel baixo -- validado no mockup https://claude.ai/artifact/EBw6RGMXG6sQCMXiCNFcEH. */
 .ngc-gap-layout { display: flex; gap: var(--space-4); align-items: stretch; flex: 1; min-height: 0; }
 .ngc-gap-kpis { flex: 0 0 148px; display: flex; flex-direction: column; gap: var(--space-2); }
-.ngc-gap-pill { background: var(--ng-card-2); border: 1px solid var(--ng-line); border-radius: var(--ng-radius-control); padding: 8px 10px; flex-shrink: 0; }
+.ngc-gap-pill { background: var(--ng-card-2); border-radius: var(--ng-radius-control); padding: 8px 10px; flex-shrink: 0; }
 .ngc-gap-n { font-family: var(--ng-font-display); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .ngc-gap-n[data-tone="gain"] { color: var(--ng-gain); }
 .ngc-gap-n[data-tone="loss"] { color: var(--ng-loss); }
@@ -255,6 +256,11 @@
   .ngr-kpi-value { font-size: 26px; }
   .ngr-best { grid-template-columns: minmax(0, 1fr); }
   .ngr-best-map { height: 200px; }
+  .ngc-row { grid-template-columns: minmax(0, 1fr) 84px; row-gap: 4px; padding: 10px; }
+  .ngc-row .ngt-bar { grid-column: 1 / -1; order: 3; }
+  .ngc-row .ngc-phrase { grid-column: 1 / -1; order: 4; padding: 0; }
+  .ngf-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ngf-3, .ngf-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ------------------------------------------------------------------ Campo da corrida (.ngf-) */

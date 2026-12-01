@@ -2,6 +2,7 @@ import { Chakra_Petch, IBM_Plex_Sans } from "next/font/google";
 import AppHeader from "@/components/AppHeader";
 import "./globals.css";
 import "./night-grid.css";
+import "./night-grid-transitions.css";
 import "./night-grid-mobile.css";
 
 // Night Grid (redesign opção B): Chakra Petch para títulos e números, IBM Plex Sans para texto --

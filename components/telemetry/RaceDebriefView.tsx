@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Chip, Panel, SelectPill } from "@/components/ui";
+import { Chip, Panel, SelectPill, SkeletonPanel, StatePanel } from "@/components/ui";
 import { formatLapTime } from "@/lib/telemetry-trace";
 import { formatVariation, type SelfSectionTalk } from "@/lib/debrief-talk";
 import { trackUiEvent } from "@/lib/track-ui-event";
@@ -112,9 +112,9 @@ export default function RaceDebriefView({ onOpenReference }: { onOpenReference?:
     // raceId muda também quando o servidor escolhe a corrida padrão; o fetch repetido cai no cache.
   }, [raceId, retry]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (loading && !debrief) return <div className="ngt-state">Montando o debrief da corrida: resultado, voltas e telemetria armazenada…</div>;
-  if (error && !debrief) return <div className="ngt-state" data-tone="error">{error}<button type="button" className="ngt-link-button" onClick={() => setRetry((count) => count + 1)}>Tentar novamente</button></div>;
-  if (!debrief) return <div className="ngt-state">{message ?? "Nenhuma corrida encontrada."}</div>;
+  if (loading && !debrief) return <SkeletonPanel cards={3} rows={4} label="Montando o debrief da corrida: resultado, voltas e telemetria armazenada…" />;
+  if (error && !debrief) return <StatePanel tone="error" title="Erro ao montar o debrief" description={error} onRetry={() => setRetry((count) => count + 1)} />;
+  if (!debrief) return <StatePanel tone="empty" title="Nenhuma corrida encontrada" description={message ?? undefined} />;
 
   const { race, pace, micro, sample } = debrief;
   const bestPassBySection = new Map((debrief.bestPasses ?? []).map((pass) => [pass.sectionId, pass]));

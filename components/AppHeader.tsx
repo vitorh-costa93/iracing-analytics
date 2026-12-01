@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Activity, LayoutDashboard, SlidersHorizontal } from "lucide-react";
 import { DATA_SYNC_DONE_EVENT, DATA_SYNC_PROGRESS_EVENT, runDataSync, type DataSyncDetail } from "@/lib/data-sync-action";
 import { initials, relativeAge } from "@/lib/freshness";
 import { refreshSyncStatus, useSyncStatus } from "@/lib/use-sync-status";
@@ -11,9 +12,9 @@ import { refreshSyncStatus, useSyncStatus } from "@/lib/use-sync-status";
  * frescura das fontes (a mesma /api/sync/status do DataFreshness, uma requisição por página),
  * "Atualizar dados" (lib/data-sync-action.ts, mesma ação de antes) e identidade do piloto. */
 const NAV = [
-  { href: "/", short: "Visão", label: "Visão Geral", match: (path: string) => path === "/" },
-  { href: "/telemetry", short: "Deep Dive", label: "Deep Dive", match: (path: string) => path.startsWith("/telemetry") },
-  { href: "/setup", short: "Setup", label: "Setup Lab", match: (path: string) => path.startsWith("/setup") },
+  { href: "/", short: "Visão", label: "Visão Geral", match: (path: string) => path === "/", icon: LayoutDashboard },
+  { href: "/telemetry", short: "Deep Dive", label: "Deep Dive", match: (path: string) => path.startsWith("/telemetry"), icon: Activity },
+  { href: "/setup", short: "Setup", label: "Setup Lab", match: (path: string) => path.startsWith("/setup"), icon: SlidersHorizontal },
 ];
 
 const fullDate = (iso: string | null) => (iso ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(iso)) : "sem registro");
@@ -85,7 +86,7 @@ export default function AppHeader() {
         </nav>
         <div className="ng-header-spacer" />
         <div className="ng-freshness" title={freshnessTitle} aria-live="polite">
-          <span className="ng-freshness-dot" aria-hidden />
+          <span className="ng-freshness-dot t-live-dot" aria-hidden />
           <span className="ng-freshness-text">{freshnessText}</span>
         </div>
         <button type="button" className="ng-button" disabled={syncing} onClick={() => void runDataSync()}>
@@ -102,16 +103,21 @@ export default function AppHeader() {
         )}
       </header>
       <nav className="ng-bottom-nav" aria-label="Navegação principal">
-        {NAV.map((item) => (
-          <Link key={item.href} href={item.href} aria-current={item.match(pathname) ? "page" : undefined}>
-            <span className="ng-bottom-nav-icon" aria-hidden />
-            {item.short}
-          </Link>
-        ))}
+        {NAV.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link key={item.href} href={item.href} aria-current={item.match(pathname) ? "page" : undefined}>
+              <span className="ng-bottom-nav-icon" aria-hidden>
+                <Icon size={16} strokeWidth={1.75} />
+              </span>
+              {item.short}
+            </Link>
+          );
+        })}
       </nav>
       {/* Na Visão Geral o aviso já aparece no banner da própria tela (até a etapa 2 migrá-la). */}
       {toast && pathname !== "/" && (
-        <div className="ng-sync-toast" role="status">
+        <div className="ng-sync-toast t-toast-in" role="status">
           <span>{toast.message}</span>
           {!syncing && <button type="button" onClick={() => setToast(null)} aria-label="Fechar aviso">Fechar</button>}
         </div>

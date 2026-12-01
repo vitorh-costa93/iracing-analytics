@@ -2,7 +2,7 @@
  * tokens e componentes base ficam em night-grid.css. Referência: docs/redesign-mockup/B.dc.html
  * (1440 px) e Mobile.dc.html (390 px). Prefixo ngo- = "night grid overview". */
 
-.ngo-main { max-width: none; }
+.ngo-main { max-width: 1680px; margin-inline: auto; width: 100%; }
 .ngo-banner { padding: 10px 14px; border: 1px solid var(--ng-tooltip-border); border-radius: var(--ng-radius-control); background: var(--ng-card); color: var(--ng-text-2); font-size: 13px; }
 .ngo-empty { padding: 28px 0; color: var(--ng-soft); font-size: var(--text-md); text-align: center; }
 .ngo-counter { font-size: var(--text-md); color: var(--ng-muted); }
@@ -36,8 +36,10 @@
 .ngo-context-panel .ng-panel-head { align-items: center; }
 .ngo-link { font-size: var(--text-base); color: var(--ng-muted); text-decoration: none; }
 .ngo-link:hover { color: var(--ng-text); }
-.ngo-context { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--ng-card-2); border-radius: var(--ng-radius-control); color: var(--ng-text); text-decoration: none; }
+.ngo-context { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--ng-card-2); border-radius: var(--ng-radius-control); color: var(--ng-text); text-decoration: none; transition: outline-color var(--t-fast, 120ms ease), transform var(--t-fast, 120ms ease); }
 .ngo-context:hover { outline: 1px solid var(--ng-tooltip-border); }
+.ngo-context:focus-visible { outline: 2px solid var(--ng-reference); outline-offset: 2px; }
+.ngo-context:active { transform: scale(0.985); }
 .ngo-context-bar { width: 6px; align-self: stretch; border-radius: var(--radius); flex-shrink: 0; }
 .ngo-context-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .ngo-context-track { font-weight: 600; font-size: 15px; }
@@ -78,8 +80,10 @@
 .ngo-races-panel { padding: 14px 20px; gap: 2px; }
 .ngo-races { display: flex; flex-direction: column; }
 .ngo-races-row { display: grid; grid-template-columns: 88px minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1.1fr) 92px 44px 44px 64px 36px; gap: 10px; padding: 0 8px; min-height: 34px; align-items: center; font-size: var(--text-md); border-bottom: 1px solid var(--ng-line); }
-.ngo-race-debrief-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--ng-radius-button); color: var(--ng-muted); border: 1px solid transparent; text-decoration: none; transition: color .15s, border-color .15s, background .15s; }
+.ngo-race-debrief-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--ng-radius-button); color: var(--ng-muted); border: 1px solid transparent; text-decoration: none; transition: color .15s, border-color .15s, background .15s, transform var(--t-fast, 120ms ease); }
 .ngo-race-debrief-btn:hover { color: var(--ng-reference); border-color: var(--ng-border); background: var(--ng-card-2); }
+.ngo-race-debrief-btn:active { transform: scale(0.96); }
+.ngo-race-debrief-btn:focus-visible { outline: 2px solid var(--ng-reference); outline-offset: 2px; }
 
 /* Layout do wireframe na Visão Geral: esquerda (KPIs + Race Survival + Δ por semana) e direita (Telemetry Lab · Semana ativa) */
 .ngo-hero-split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: var(--space-4); align-items: stretch; }
@@ -95,9 +99,11 @@
 .ngo-ctx-badge {
   display: flex; align-items: center; gap: 10px; padding: 9px 11px; text-align: left;
   background: var(--ng-card-2); border: 1px solid var(--ng-border); border-radius: var(--ng-radius-control);
-  color: var(--ng-text); cursor: pointer; min-width: 0; transition: border-color .15s, background .15s;
+  color: var(--ng-text); cursor: pointer; min-width: 0; transition: border-color .15s, background .15s, transform var(--t-fast, 120ms ease);
 }
 .ngo-ctx-badge:hover { border-color: var(--ng-tooltip-border); }
+.ngo-ctx-badge:active { transform: scale(0.985); }
+.ngo-ctx-badge:focus-visible { outline: 2px solid var(--ng-reference); outline-offset: 2px; }
 .ngo-ctx-badge[aria-pressed="true"] { border-color: var(--ng-reference); background: rgba(45, 226, 230, .08); }
 .ngo-ctx-badge-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .ngo-ctx-badge-track { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -132,6 +138,13 @@
 .ng-hist-perf .ngo-rank-text { min-width: 0; }
 .ng-hist-perf .ngo-rank-name,
 .ng-hist-perf .ngo-rank-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ng-hist-stack { display: flex; flex-direction: column; gap: 10px; }
+.ng-hist-stat { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 12px; background: var(--ng-card-2); border-radius: var(--ng-radius-control); }
+.ng-hist-stat-label { font-size: 13px; color: var(--ng-muted); }
+.ng-hist-stat-val { font-family: var(--ng-font-display); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.ng-hist-left-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--ng-line); font-size: 12.5px; }
+.ng-hist-left-ctx { color: var(--ng-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ng-hist-left-val { color: var(--ng-loss); font-weight: 600; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .ngo-races-head { min-height: 0; padding-top: 4px; padding-bottom: 4px; font-size: var(--text-xs); letter-spacing: .1em; text-transform: uppercase; color: var(--ng-soft); border-bottom-color: var(--ng-border); }
 .ngo-races-row .r { text-align: right; }
 .ngo-races-date { color: var(--ng-muted); }
@@ -211,7 +224,9 @@
   .ngo-page-title-wrap { position: relative; }
   .ng-page-title { position: relative; }
   .ngo-aside { position: absolute; top: 0; right: 0; }
-  .ngo-tools-toggle { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; background: transparent; color: var(--ng-muted); border: 1px solid var(--ng-border); border-radius: var(--ng-radius-control); font-size: 18px; line-height: 1; cursor: pointer; }
+  .ngo-tools-toggle { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; background: transparent; color: var(--ng-muted); border: 1px solid var(--ng-border); border-radius: var(--ng-radius-control); font-size: 18px; line-height: 1; cursor: pointer; transition: transform var(--t-fast, 120ms ease), border-color var(--t-fast, 120ms ease); }
+  .ngo-tools-toggle:active { transform: scale(0.96); }
+  .ngo-tools-toggle:focus-visible { outline: 2px solid var(--ng-reference); outline-offset: 2px; }
   .ngo-tools { display: none; margin-top: 0; padding: 10px; background: var(--ng-card); border: 1px solid var(--ng-border); border-radius: var(--ng-radius-control); }
   .ngo-tools[data-open] { display: flex; }
 }

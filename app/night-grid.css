@@ -207,10 +207,12 @@ body { font-variant-numeric: tabular-nums; }
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  transition: filter var(--t-fast, 120ms ease), transform var(--t-fast, 120ms ease);
 }
 .ng-button:hover:not(:disabled) { filter: brightness(1.08); }
+.ng-button:active:not(:disabled) { transform: scale(0.96); }
 .ng-button:disabled { opacity: .6; cursor: progress; }
-.ng-button:focus-visible, .ng-segmented button:focus-visible, .ng-nav a:focus-visible { outline: 2px solid var(--ng-text); outline-offset: 2px; }
+.ng-button:focus-visible, .ng-segmented button:focus-visible, .ng-nav a:focus-visible, button.ng-chip:focus-visible { outline: 2px solid var(--ng-reference); outline-offset: 2px; }
 
 /* SegmentedControl */
 .ng-segmented { display: inline-flex; gap: 4px; padding: 3px; background: var(--ng-header); border: 1px solid var(--ng-border); border-radius: var(--ng-radius-control); flex-shrink: 0; }
@@ -226,8 +228,10 @@ body { font-variant-numeric: tabular-nums; }
   font-size: var(--text-base);
   cursor: pointer;
   white-space: nowrap;
+  transition: color var(--t-fast, 120ms ease), background var(--t-fast, 120ms ease), transform var(--t-fast, 120ms ease);
 }
 .ng-segmented button:hover:not([aria-pressed="true"]) { color: var(--ng-text); }
+.ng-segmented button:active:not(:disabled) { transform: scale(0.96); }
 .ng-segmented button[aria-pressed="true"] { background: var(--ng-selected); color: var(--ng-text); font-weight: 600; }
 
 /* SelectPill: <select> nativo com a aparência do seletor do mockup (texto + ▾ apagado). */
@@ -247,7 +251,7 @@ body { font-variant-numeric: tabular-nums; }
   cursor: pointer;
   max-width: 100%;
 }
-.ng-select select:focus-visible { outline: 2px solid var(--ng-text); outline-offset: 2px; }
+.ng-select select:focus-visible { outline: 2px solid var(--ng-reference); outline-offset: 2px; }
 .ng-select select option { background: var(--ng-header); color: var(--ng-text); }
 .ng-select-arrow { position: absolute; right: 12px; pointer-events: none; color: var(--ng-muted); font-size: var(--text-base); }
 .ng-field-label { font-size: var(--text-sm); color: var(--ng-soft); text-transform: uppercase; }
@@ -294,7 +298,8 @@ body { font-variant-numeric: tabular-nums; }
   font-weight: 400;
 }
 .ng-chip[data-variant="pill"][data-surface="header"] { background: var(--ng-header); }
-button.ng-chip { cursor: pointer; }
+button.ng-chip { cursor: pointer; transition: border-color var(--t-fast, 120ms ease), transform var(--t-fast, 120ms ease); }
+button.ng-chip:active:not(:disabled) { transform: scale(0.96); }
 button.ng-chip[data-variant="pill"]:hover { border-color: var(--ng-tooltip-border); }
 .ng-chip[data-variant="code"] {
   width: 24px;

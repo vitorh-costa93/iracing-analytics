@@ -6,7 +6,7 @@ import "./night-grid-telemetry.css";
 import "./night-grid-debriefs.css";
 import Link from "next/link";
 import SeasonCalendarImportModal from "@/components/SeasonCalendarImportModal";
-import { CategoryHeading, KpiCard, Panel, PageTitle, SegmentedControl, SelectPill } from "@/components/ui";
+import { CategoryHeading, KpiCard, Panel, PageTitle, SegmentedControl, SelectPill, SkeletonPanel, StatePanel } from "@/components/ui";
 import type { KpiCategory, KpiTone } from "@/components/ui";
 import RaceScatter from "@/components/overview/RaceScatter";
 import LatestRaces from "@/components/overview/LatestRaces";
@@ -216,11 +216,28 @@ export default function Home() {
   }, [loadDashboard]);
 
   if (loading) {
-    return <div className="ng-page"><main className="ng-main"><div className="ngo-empty">Carregando Racing Analytics...</div></main></div>;
+    return (
+      <div className="ng-page">
+        <main className="ng-main ngo-main">
+          <SkeletonPanel cards={6} rows={4} label="Carregando Racing Analytics..." />
+        </main>
+      </div>
+    );
   }
 
   if (!data) {
-    return <div className="ng-page"><main className="ng-main"><div className="ngo-empty">{message ?? "Não foi possível carregar os dados."} <button type="button" className="ng-button" onClick={() => loadDashboard()}>Tentar novamente</button></div></main></div>;
+    return (
+      <div className="ng-page">
+        <main className="ng-main ngo-main">
+          <StatePanel
+            tone="error"
+            title="Não foi possível carregar os dados"
+            description={message ?? undefined}
+            onRetry={() => loadDashboard()}
+          />
+        </main>
+      </div>
+    );
   }
 
   const previousLabel = shortSeason(data.season.previous.name);

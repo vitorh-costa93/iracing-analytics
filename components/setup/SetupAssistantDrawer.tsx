@@ -92,7 +92,8 @@ export function SetupAssistantDrawer({
 
   useEffect(() => {
     if (open) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      messagesEndRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
     }
   }, [messages, isSending, open]);
 
@@ -192,12 +193,12 @@ export function SetupAssistantDrawer({
   const contextLabel = "Conectado à base completa · todos os carros e pistas";
 
   return (
-    <div className="ngsa-backdrop" onClick={onClose}>
+    <div className="ngsa-backdrop t-backdrop-in" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Assistente IA de Setup"
-        className={`ngsa-drawer${isDragging ? " ngsa-dragging" : ""}`}
+        className={`ngsa-drawer t-modal-in${isDragging ? " ngsa-dragging" : ""}`}
         onClick={(event) => event.stopPropagation()}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -274,7 +275,7 @@ export function SetupAssistantDrawer({
           ))}
 
           {isSending && (
-            <div className="ngsa-typing">Consultando sua base de setups e corridas…</div>
+            <div className="ngsa-typing t-shimmer-text">Consultando sua base de setups e corridas…</div>
           )}
 
           {error && (

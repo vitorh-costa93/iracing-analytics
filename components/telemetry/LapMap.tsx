@@ -130,9 +130,13 @@ export default function LapMap({ trace, referenceTrace, trackId, variant, range 
           const [x, y] = xy(point);
           const r = (marker.label.length > 3 ? 13 : 10) * k;
           return (
-            <g key={marker.id} className="ngt-map-marker" data-tone={marker.tone} role="button" tabIndex={-1}
-              onMouseDown={(event) => event.stopPropagation()} onClick={() => onMarkerClick?.(marker.id)}>
+            <g key={marker.id} className="ngt-map-marker" data-tone={marker.tone} role="button" tabIndex={0}
+              aria-label={`Abrir ${marker.label}`}
+              onMouseDown={(event) => event.stopPropagation()}
+              onClick={() => onMarkerClick?.(marker.id)}
+              onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onMarkerClick?.(marker.id); } }}>
               <title>{`Abrir ${marker.label}`}</title>
+              <circle cx={x} cy={y} r={r + 6 * k} fill="transparent" />
               <circle cx={x} cy={y} r={r} style={{ strokeWidth: k }} />
               <text x={x} y={y + 3.5 * k} textAnchor="middle" style={{ fontSize: `${(marker.label.length > 3 ? 8.5 : 10) * k}px` }}>{marker.label}</text>
             </g>

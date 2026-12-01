@@ -243,7 +243,12 @@ export default function SetupLabView() {
     <div className="ng-page">
       <main className="ng-main ngs-main">
         <PageTitle eyebrow="Setup Lab" title="Seu engenheiro de pista" />
-        {loadError && <div className="ngs-banner" data-tone="loss">{loadError}</div>}
+        {loadError && (
+          <div className="ngs-banner" data-tone="loss">
+            <span>{loadError}</span>
+            <button type="button" onClick={loadInventory}>Tentar novamente</button>
+          </div>
+        )}
 
         <div className="ngs-selectors">
           <span className="ngs-selector-label">CARRO E PISTA</span>
@@ -252,7 +257,6 @@ export default function SetupLabView() {
           <SelectPill ariaLabel="Setup ativo" options={setupOptions} value={activeValue} onChange={(value) => setActiveValue(value)} disabled={!uploads.length} className="ngs-select-setup" />
           <div className="ngs-grow" />
           {selected && <Chip>{conversation.length ? "conversa salva" : "conversa nova"} · {seasonShort || "season atual"} · {brand} · {selected.track.name}</Chip>}
-          <Chip>.sto original nunca é reescrito</Chip>
           <button type="button" className="ngsa-trigger" onClick={() => setAssistantOpen(true)}>
             <Sparkles size={14} />
             <span>Assistente IA</span>

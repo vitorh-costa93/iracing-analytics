@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { KpiCard, Panel, SegmentedControl, SelectPill } from "@/components/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { KpiCard, Panel, SegmentedControl, SelectPill, SkeletonPanel, StatePanel } from "@/components/ui";
 import { DeltaByContext, GapToWinner, gapOverall, type RankingItem, type WinnerGapItem } from "@/components/overview/PerformancePanels";
 import { signedNumber } from "@/components/overview/format";
 import type { LeftOnTable } from "@/lib/debrief-field";
@@ -68,6 +68,9 @@ export default function HistoryView() {
   const [imsaClass, setImsaClass] = useState<ImsaClass>("all");
   const [seasonId, setSeasonId] = useState<string>("all");
   const [hoveredDot, setHoveredDot] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  const matrixRef = useRef<SVGSVGElement | null>(null);
+  const [matrixSize, setMatrixSize] = useState<{ w: number; h: number }>({ w: 600, h: 240 });
 
   useEffect(() => {
     let alive = true;
@@ -82,7 +85,22 @@ export default function HistoryView() {
       .catch((err) => alive && setError(err instanceof Error ? err.message : "Erro ao carregar histórico"))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [seasonId, segment]);
+  }, [seasonId, segment, retry]);
+
+  useEffect(() => {
+    const el = matrixRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      const w = Math.round(rect.width);
+      const h = Math.round(rect.height);
+      if (w >= 200 && h >= 140) setMatrixSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [loading, data]);
 
   const activeMode: RankingMode = segment === "sf" ? "track" : mode;
 
@@ -117,20 +135,22 @@ export default function HistoryView() {
     return points;
   }, [perfItemsPlain, gapItems]);
 
-  if (loading && !data) return <div className="ngo-empty">Carregando histórico completo do iRacing…</div>;
-  if (error || !data) return <div className="ngo-empty">{error ?? "Histórico indisponível."}</div>;
+  if (loading && !data) return <SkeletonPanel cards={3} rows={4} label="Carregando histórico completo do iRacing…" />;
+  if (error || !data) return <StatePanel tone="error" title="Não foi possível carregar o histórico" description={error ?? "Histórico indisponível."} onRetry={() => setRetry((n) => n + 1)} />;
 
   const field = data.fieldSummary;
   const segLabel = segment === "sf" ? "SUPER FORMULA 23" : segment === "gt3" ? "GT3" : "IMSA GTP / LMP2";
   const avgGapKm = gapItems.length ? gapOverall(gapItems) : null;
   const seasonLabel = seasonId === "all" ? "todo o histórico" : (data.seasons.find((s) => s.id === seasonId)?.name ?? "season");
 
+  const mw = matrixSize.w, mh = matrixSize.h;
+  const mx0 = 24, mx1 = mw - 18, my0 = 20, my1 = mh - 24, midY = Math.round((my0 + my1) / 2);
   const maxGapKm = Math.max(0.15, ...quadrantPoints.map((p) => p.gapPerKm));
   const minGapKm = Math.min(0, ...quadrantPoints.map((p) => p.gapPerKm));
   const midGapKm = (minGapKm + maxGapKm) / 2;
   const maxAbsDelta = Math.max(15, ...quadrantPoints.map((p) => Math.abs(p.avgDelta)));
-  const qX = (g: number) => 56 + ((maxGapKm - g) / Math.max(0.01, maxGapKm - minGapKm)) * 510;
-  const qY = (d: number) => 112 - (d / maxAbsDelta) * 84;
+  const qX = (g: number) => mx0 + ((maxGapKm - g) / Math.max(0.01, maxGapKm - minGapKm)) * (mx1 - mx0);
+  const qY = (d: number) => midY - (d / maxAbsDelta) * ((my1 - my0) / 2 - 12);
   const hovered = quadrantPoints.find((p) => p.label === hoveredDot) ?? null;
 
   // Greedy collision avoidance: only show permanent labels when they don't overlap already-placed labels;
@@ -260,17 +280,13 @@ export default function HistoryView() {
           {quadrantPoints.length < 2 ? (
             <div className="ngo-empty">Ainda sem pistas/carros suficientes com ambas as métricas neste recorte.</div>
           ) : (
-            <svg viewBox="0 0 600 220" style={{ width: "100%", height: "220px", overflow: "visible" }} role="img" aria-label="Matriz Ritmo versus Conversão em iRating">
-              <rect x={56} y={18} width={255} height={94} fill="rgba(255,176,32,.04)" />
-              <rect x={311} y={18} width={255} height={94} fill="rgba(61,214,140,.06)" />
-              <rect x={56} y={112} width={255} height={94} fill="rgba(255,107,107,.05)" />
-              <rect x={311} y={112} width={255} height={94} fill="rgba(45,226,230,.04)" />
-              <line x1={56} y1={112} x2={566} y2={112} stroke="#5C6A9E" strokeDasharray="4 3" />
-              <line x1={qX(midGapKm)} y1={18} x2={qX(midGapKm)} y2={206} stroke="#5C6A9E" strokeDasharray="4 3" />
-              <text x={558} y={32} textAnchor="end" fill="var(--ng-gain)" fontSize={10} fontWeight={700}>RÁPIDO &amp; PONTUA</text>
-              <text x={558} y={198} textAnchor="end" fill="var(--ng-reference)" fontSize={10} fontWeight={700}>RÁPIDO, MAS PERDE iR</text>
-              <text x={64} y={32} fill="var(--ng-caution)" fontSize={10} fontWeight={700}>SOBREVIVENTE</text>
-              <text x={64} y={198} fill="var(--ng-loss)" fontSize={10} fontWeight={700}>PONTO CEGO</text>
+            <svg ref={matrixRef} className="ng-hist-matrix" viewBox={`0 0 ${mw} ${mh}`} role="img" aria-label="Matriz Ritmo versus Conversão em iRating">
+              <line x1={mx0} y1={midY} x2={mx1} y2={midY} stroke="var(--ng-axis)" strokeDasharray="4 3" />
+              <line x1={qX(midGapKm)} y1={my0} x2={qX(midGapKm)} y2={my1} stroke="var(--ng-axis)" strokeDasharray="4 3" />
+              <text x={mx1 - 4} y={my0 + 12} textAnchor="end" fill="var(--ng-gain)" fontSize={10} fontWeight={700}>RÁPIDO &amp; PONTUA</text>
+              <text x={mx1 - 4} y={my1 - 6} textAnchor="end" fill="var(--ng-reference)" fontSize={10} fontWeight={700}>RÁPIDO, MAS PERDE iR</text>
+              <text x={mx0 + 4} y={my0 + 12} fill="var(--ng-caution)" fontSize={10} fontWeight={700}>SOBREVIVENTE</text>
+              <text x={mx0 + 4} y={my1 - 6} fill="var(--ng-loss)" fontSize={10} fontWeight={700}>PONTO CEGO</text>
               {quadrantPoints.map((pt) => {
                 const cx = qX(pt.gapPerKm);
                 const cy = qY(pt.avgDelta);
@@ -278,25 +294,32 @@ export default function HistoryView() {
                 const fill = pt.avgDelta >= 0 ? "var(--ng-gain)" : "var(--ng-loss)";
                 const showLabel = labeledSet.has(pt.label) && !active;
                 return (
-                  <g key={pt.label} style={{ cursor: "pointer" }} onMouseEnter={() => setHoveredDot(pt.label)} onMouseLeave={() => setHoveredDot(null)}>
+                  <g key={pt.label} className="ng-matrix-pt" tabIndex={0} role="button" aria-label={`${pt.label}: ${perKmText(pt.gapPerKm)}, ${signedNumber(pt.avgDelta, 1)} iRating por corrida`}
+                    onMouseEnter={() => setHoveredDot(pt.label)} onMouseLeave={() => setHoveredDot(null)}
+                    onFocus={() => setHoveredDot(pt.label)} onBlur={() => setHoveredDot(null)}
+                    onClick={() => setHoveredDot((cur) => (cur === pt.label ? null : pt.label))}>
                     <circle cx={cx} cy={cy} r={active ? 7 : 5} fill={fill} fillOpacity={0.9} stroke="var(--ng-bg)" strokeWidth={1.5} />
-                    <circle cx={cx} cy={cy} r={12} fill="transparent" />
+                    <circle cx={cx} cy={cy} r={14} fill="transparent" />
                     {showLabel && (
-                      <text x={cx} y={cy - 8} textAnchor="middle" fill="var(--ng-text-2)" fontSize={9.5} fontWeight={600}>
+                      <text x={cx} y={cy - 9} textAnchor="middle" fill="var(--ng-text-2)" fontSize={10} fontWeight={600}>
                         {pt.label.length > 16 ? pt.label.slice(0, 15) + "…" : pt.label}
                       </text>
                     )}
                   </g>
                 );
               })}
-              {hovered && (
-                <g pointerEvents="none">
-                  <rect x={Math.min(Math.max(qX(hovered.gapPerKm) - 95, 60), 370)} y={Math.max(qY(hovered.avgDelta) - 52, 6)} width={206} height={42} rx={6} fill="var(--ng-header)" stroke="var(--ng-tooltip-border)" />
-                  <text x={Math.min(Math.max(qX(hovered.gapPerKm) - 85, 70), 380)} y={Math.max(qY(hovered.avgDelta) - 34, 24)} fontSize={11} fontWeight={600} fill="var(--ng-text)">{hovered.label}</text>
-                  <text x={Math.min(Math.max(qX(hovered.gapPerKm) - 85, 70), 380)} y={Math.max(qY(hovered.avgDelta) - 18, 40)} fontSize={10} fill="var(--ng-muted)">{perKmText(hovered.gapPerKm)} · {signedNumber(hovered.avgDelta, 1)} iR/corr ({hovered.races})</text>
-                </g>
-              )}
-              <text x={311} y={218} textAnchor="middle" fill="var(--ng-soft)" fontSize={10}>← Maior gap (s/km) · Menor gap (s/km) →</text>
+              {hovered && (() => {
+                const tx = Math.min(Math.max(qX(hovered.gapPerKm) - 103, mx0), mw - 216);
+                const ty = Math.max(qY(hovered.avgDelta) - 52, 4);
+                return (
+                  <g pointerEvents="none">
+                    <rect x={tx} y={ty} width={206} height={42} rx={6} fill="var(--ng-header)" stroke="var(--ng-tooltip-border)" />
+                    <text x={tx + 10} y={ty + 17} fontSize={11} fontWeight={600} fill="var(--ng-text)">{hovered.label}</text>
+                    <text x={tx + 10} y={ty + 33} fontSize={10} fill="var(--ng-muted)">{perKmText(hovered.gapPerKm)} · {signedNumber(hovered.avgDelta, 1)} iR/corr ({hovered.races})</text>
+                  </g>
+                );
+              })()}
+              <text x={Math.round((mx0 + mx1) / 2)} y={mh - 4} textAnchor="middle" fill="var(--ng-soft)" fontSize={10}>← Maior gap (s/km) · Menor gap (s/km) →</text>
             </svg>
           )}
         </Panel>
@@ -308,31 +331,31 @@ export default function HistoryView() {
           as="article"
           subtitle={`Base: ${field.races} corridas oficiais no recorte.`}
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <div className="ng-hist-stack">
             <div className="ngo-kpi-grid">
-              <div style={{ background: "var(--ng-card-2)", borderRadius: "8px", padding: "9px 12px" }}>
-                <div style={{ fontSize: "11px", color: "var(--ng-muted)" }}>Ritmo no grid</div>
-                <div style={{ fontFamily: "var(--ng-font-display)", fontSize: "18px", fontWeight: 700 }}>
+              <div className="ng-hist-stat">
+                <div className="ng-hist-stat-label">Ritmo no grid</div>
+                <div className="ng-hist-stat-val">
                   {field.paceTopPct != null ? `Top ${field.paceTopPct}%` : "—"}
                 </div>
               </div>
-              <div style={{ background: "var(--ng-card-2)", borderRadius: "8px", padding: "9px 12px" }}>
-                <div style={{ fontSize: "11px", color: "var(--ng-muted)" }}>Saídas precoces</div>
-                <div style={{ fontFamily: "var(--ng-font-display)", fontSize: "18px", fontWeight: 700, color: field.early > 0 ? "var(--ng-loss)" : "var(--ng-gain)" }}>
+              <div className="ng-hist-stat">
+                <div className="ng-hist-stat-label">Saídas precoces</div>
+                <div className="ng-hist-stat-val" data-tone={field.early > 0 ? "loss" : "gain"}>
                   {field.early}
                 </div>
               </div>
-              <div style={{ background: "var(--ng-card-2)", borderRadius: "8px", padding: "9px 12px" }}>
-                <div style={{ fontSize: "11px", color: "var(--ng-muted)" }}>Deixado na pista</div>
-                <div style={{ fontFamily: "var(--ng-font-display)", fontSize: "18px", fontWeight: 700, color: "var(--ng-loss)" }}>
+              <div className="ng-hist-stat">
+                <div className="ng-hist-stat-label">Deixado na pista</div>
+                <div className="ng-hist-stat-val" data-tone="loss">
                   {field.leftOnTable.total > 0 ? `-${field.leftOnTable.total} iR` : "0 iR"}
                 </div>
               </div>
             </div>
             {field.leftOnTable.top.slice(0, 4).map((r) => (
-              <div key={`${r.date}-${r.track}`} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "4px 10px", padding: "6px 10px", background: "var(--ng-card-2)", borderRadius: "6px", fontSize: "12px" }}>
-                <span style={{ color: "var(--ng-text-2)", minWidth: 0 }}><strong>{r.track}</strong> · {r.car}</span>
-                <span style={{ color: "var(--ng-loss)", fontWeight: 600, whiteSpace: "nowrap" }}>esp {signedNumber(r.expected)} → real {signedNumber(r.real)}</span>
+              <div key={`${r.date}-${r.track}`} className="ng-hist-left-row">
+                <span className="ng-hist-left-ctx"><strong>{r.track}</strong> · {r.car}</span>
+                <span className="ng-hist-left-val">esp {signedNumber(r.expected)} → real {signedNumber(r.real)}</span>
               </div>
             ))}
           </div>

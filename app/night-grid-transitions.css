@@ -1,0 +1,155 @@
+/* Transições e micro-interações em CSS puro (inspirado em transitions-dev):
+ * zero JavaScript adicional, tokens Night Grid e suporte obrigatório a prefers-reduced-motion. */
+
+:root {
+  --t-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --t-dur-fast: 140ms;
+  --t-dur-mid: 200ms;
+}
+
+@keyframes t-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes t-modal-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes t-toast-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes t-skeleton-sheen {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes t-shimmer-text {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes t-live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+.t-backdrop-in {
+  animation: t-fade-in var(--t-dur-fast) var(--t-ease-out) both;
+}
+
+.t-modal-in {
+  animation: t-modal-pop var(--t-dur-mid) var(--t-ease-out) both;
+}
+
+.t-toast-in {
+  animation: t-toast-rise var(--t-dur-mid) var(--t-ease-out) both;
+}
+
+.t-skeleton {
+  position: relative;
+  display: block;
+  border-radius: var(--ng-radius-control, 8px);
+  background: linear-gradient(
+    105deg,
+    var(--ng-card-2, #17203F) 25%,
+    color-mix(in srgb, var(--ng-border, #222C50) 75%, var(--ng-text, #EEF2FF)) 50%,
+    var(--ng-card-2, #17203F) 75%
+  );
+  background-size: 220% 100%;
+  animation: t-skeleton-sheen 1.5s var(--t-ease-in-out) infinite;
+}
+
+.t-shimmer-text {
+  background: linear-gradient(
+    90deg,
+    var(--ng-muted, #8E9AC0) 25%,
+    var(--ng-text, #EEF2FF) 50%,
+    var(--ng-muted, #8E9AC0) 75%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: t-shimmer-text 1.6s linear infinite;
+}
+
+.t-live-dot {
+  animation: t-live-pulse 2.2s var(--t-ease-in-out) infinite;
+}
+
+/* Primitivos de estado vazio/erro (padrão affectui empty-state + boardui skeleton) */
+.ng-state-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px 20px;
+  background: var(--ng-card);
+  border: 1px solid var(--ng-border);
+  border-radius: var(--ng-radius-card);
+  text-align: center;
+}
+.ng-state-panel[data-tone="error"] {
+  border-color: color-mix(in srgb, var(--ng-loss) 45%, var(--ng-border));
+}
+.ng-state-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--ng-radius-control);
+  background: var(--ng-card-2);
+  color: var(--ng-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ng-state-panel[data-tone="error"] .ng-state-icon {
+  color: var(--ng-loss);
+  background: color-mix(in srgb, var(--ng-loss) 14%, transparent);
+}
+.ng-state-title {
+  margin: 0;
+  font-family: var(--ng-font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ng-text);
+}
+.ng-state-desc {
+  margin: 0;
+  max-width: 480px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ng-muted);
+  text-wrap: pretty;
+}
+.ng-skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  background: var(--ng-card);
+  border: 1px solid var(--ng-border);
+  border-radius: var(--ng-radius-card);
+}
+.ng-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 720px) {
+  .ng-skeleton-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
