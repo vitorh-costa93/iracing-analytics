@@ -1,5 +1,9 @@
 # Continuidade — iracing-analytics
 
+## Melhoria de qualidade e UX do Assistente IA (`Setup Lab`) — 01/12/2026
+- **UI (`components/setup/SetupAssistantDrawer.tsx`, `app/night-grid-setup.css`):** Convertido de drawer lateral para popup modal centralizado largo (`max-width: min(980px, 96vw)`, `height: min(86dvh, 840px)`) e adicionado `remark-gfm` para renderização real de tabelas Markdown.
+- **Qualidade de resposta (`app/api/setup/assistant/route.ts`):** Migrado de `/v1/chat/completions` para OpenAI `/v1/responses` (`modelFor("engineer")` = `gpt-6-luna` com `reasoning: { effort: "medium" }` e `max_output_tokens: 2400`), corrigida a detecção de setups comerciais (`effectiveKind` cobrindo `TS`/`P1Doks` mesmo quando gravados como `unknown` via `ibt_setup`), e adicionada a tool estatística `analyze_setup_patterns` (agrega invariância, tabela por pista e frequência Comercial vs. Fixed).
+
 ## Assistente IA (Chatbot) na aba Setup Lab — 27/11/2026
 - **UI & UX (`components/setup/SetupAssistantDrawer.tsx`, `components/setup/SetupLabView.tsx`, `app/night-grid-setup.css`):** Adicionado botão `"Assistente IA"` no topo do Setup Lab que abre um drawer lateral direito no padrão do `Controle de Gastos` (*Night Grid*, até `460px`, fecha com `ESC` ou backdrop), independente da seleção de carro/pista da tela, com quick prompts, bolhas em Markdown e envio de até 4 imagens (`Ctrl+V`, drag-and-drop ou arquivo).
 - **Backend (`app/api/setup/assistant/route.ts`):** Nova rota `POST /api/setup/assistant` com `modelFor("engineer")` (`gpt-6-luna`), visão e **tools read-only conectadas ao Supabase** (`list_setups`, `inspect_or_compare_setups` via `diffSetups`, `query_race_history`), permitindo perguntas abrangentes entre carros, pistas, setups fixos vs. comerciais e histórico de corridas.
