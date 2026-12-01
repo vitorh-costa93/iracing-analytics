@@ -359,7 +359,7 @@ button.ng-chip[data-variant="pill"]:hover { border-color: var(--ng-tooltip-borde
 .ng-kpi {
   --kpi-accent: var(--ng-soft);
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, transparent 45%), var(--ng-card);
   border: 1px solid rgba(58, 74, 130, 0.52);
   border-radius: var(--ng-radius-card);
@@ -387,6 +387,7 @@ button.ng-chip[data-variant="pill"]:hover { border-color: var(--ng-tooltip-borde
   pointer-events: none;
 }
 .ng-kpi:hover {
+  z-index: 25;
   transform: translateY(-1px);
   border-color: color-mix(in srgb, var(--kpi-accent) 52%, var(--ng-border));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 16px 32px -18px rgba(0, 0, 0, 0.88);
@@ -411,9 +412,34 @@ button.ng-chip[data-variant="pill"]:hover { border-color: var(--ng-tooltip-borde
 .ng-kpi-trend { font-size: var(--text-base); font-weight: 500; color: var(--ng-muted); }
 .ng-kpi-trend[data-tone="gain"] { color: var(--ng-gain); }
 .ng-kpi-trend[data-tone="loss"] { color: var(--ng-loss); }
+.ng-kpi-spark-wrap { position: relative; width: 100%; }
 .ng-kpi-spark { width: 100%; height: 34px; margin-top: 2px; display: block; cursor: crosshair; overflow: visible; }
-.ng-kpi-desc { font-size: var(--text-sm); color: var(--ng-soft); transition: color var(--t-fast, 120ms ease); }
-.ng-kpi-desc[data-active="true"] { color: var(--ng-text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ng-kpi-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  pointer-events: none;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(10, 15, 30, 0.96);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--ng-tooltip-border);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ng-text);
+  animation: t-tip-pop 140ms var(--t-ease-out, ease-out) both;
+}
+.ng-kpi-tip[data-align="left"] { left: 0; transform: none; animation-name: t-tip-pop-edge; }
+.ng-kpi-tip[data-align="right"] { left: auto; right: 0; transform: none; animation-name: t-tip-pop-edge; }
+.ng-kpi-tip-title { font-weight: 600; color: var(--ng-text); font-variant-numeric: tabular-nums; }
+.ng-kpi-tip-title[data-tone="gain"] { color: var(--ng-gain); }
+.ng-kpi-tip-title[data-tone="loss"] { color: var(--ng-loss); }
+.ng-kpi-tip-sub { font-size: 10.5px; color: var(--ng-muted); margin-top: 1px; font-variant-numeric: tabular-nums; }
+.ng-kpi-desc { font-size: var(--text-sm); color: var(--ng-soft); }
 
 .ng-category-heading { display: flex; align-items: center; gap: var(--space-2); font-family: var(--ng-font-display); font-weight: 600; font-size: var(--text-md); letter-spacing: .1em; text-transform: uppercase; color: var(--ng-text); }
 .ng-category-swatch { width: 10px; height: 10px; border-radius: var(--radius-sm); background: var(--ng-soft); }

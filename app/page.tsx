@@ -316,19 +316,28 @@ export default function Home() {
     const irDetails = Array.from({ length: lineCount }, (_, idx) => {
       const cur = current[idx] ?? null;
       const prev = previous[idx] ?? null;
-      const diff = cur !== null && prev !== null ? ` (${signedNumber(cur - prev)})` : "";
-      return `W${idx + 1}: ${cur !== null ? cur.toLocaleString("pt-BR") : "—"}${prev !== null ? ` · ${prevShort}: ${prev.toLocaleString("pt-BR")}` : ""}${diff}`;
+      const diff = cur !== null && prev !== null ? cur - prev : null;
+      return {
+        title: `W${idx + 1} · ${cur !== null ? cur.toLocaleString("pt-BR") : "—"}`,
+        subtitle: prev !== null ? `${prevShort}: ${prev.toLocaleString("pt-BR")}${diff !== null ? ` (${signedNumber(diff)})` : ""}` : undefined,
+        tone: toneOf(diff),
+      };
     });
-    const shortTrackName = (t: string) => (t.length > 20 ? `${t.slice(0, 19)}…` : t);
     const shortRaceDate = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
     const winDetails = rows.map((race, idx) => {
       const w = winSteps[idx];
-      return `${shortRaceDate(race.startedAt)} · ${shortTrackName(race.track)} · ${race.finishPosition === 1 ? "P1 · " : ""}${w} ${w === 1 ? "vitória" : "vitórias"}`;
+      return {
+        title: `${race.finishPosition === 1 ? "P1 · " : ""}${w} ${w === 1 ? "vitória" : "vitórias"}`,
+        subtitle: `${shortRaceDate(race.startedAt)} · ${race.track}`,
+        tone: (race.finishPosition === 1 ? "gain" : "neutral") as KpiTone,
+      };
     });
     const recentRows = rows.slice(-12);
-    const barDetails = recentRows.map((race) =>
-      `${shortRaceDate(race.startedAt)} · ${shortTrackName(race.track)} · ${race.delta !== null ? `${signedNumber(race.delta)} iR` : "—"}`,
-    );
+    const barDetails = recentRows.map((race) => ({
+      title: race.delta !== null ? `${signedNumber(race.delta)} iRating` : "Sem Δ iRating",
+      subtitle: `${shortRaceDate(race.startedAt)} · ${race.track}`,
+      tone: toneOf(race.delta),
+    }));
     return {
       key,
       category: key as KpiCategory,

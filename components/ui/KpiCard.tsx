@@ -12,10 +12,12 @@ export type KpiTone = "gain" | "loss" | "neutral";
  * - `lines`: série atual sólida na cor da categoria + anterior tracejada (#5C6A9E), mesma escala;
  * - `steps`: contagem acumulada em degraus (vitórias);
  * - `bars`: ganho/perda por corrida (sequência), verde/vermelho. */
+export type KpiSparkDetail = { title: string; subtitle?: string; tone?: KpiTone } | string;
+
 export type KpiSparkline =
-  | { kind: "lines"; current: ReadonlyArray<number | null>; previous?: ReadonlyArray<number | null>; count?: number; details?: ReadonlyArray<string> }
-  | { kind: "steps"; values: ReadonlyArray<number>; count?: number; details?: ReadonlyArray<string> }
-  | { kind: "bars"; values: ReadonlyArray<number>; details?: ReadonlyArray<string> };
+  | { kind: "lines"; current: ReadonlyArray<number | null>; previous?: ReadonlyArray<number | null>; count?: number; details?: ReadonlyArray<KpiSparkDetail> }
+  | { kind: "steps"; values: ReadonlyArray<number>; count?: number; details?: ReadonlyArray<KpiSparkDetail> }
+  | { kind: "bars"; values: ReadonlyArray<number>; details?: ReadonlyArray<KpiSparkDetail> };
 
 const CATEGORY_COLOR: Record<KpiCategory, string> = { sports: "var(--ng-sports)", formula: "var(--ng-formula)", road: "var(--ng-road)" };
 const PREVIOUS_COLOR = "#5C6A9E";
@@ -160,17 +162,42 @@ function Sparkline({
     }
   }
 
+  const rawDetail = hoveredIdx !== null ? spark.details?.[hoveredIdx] : undefined;
+  const detail = rawDetail ? (typeof rawDetail === "string" ? { title: rawDetail } : rawDetail) : null;
+  const pct =
+    hoveredIdx !== null && itemCount > 0
+      ? spark.kind === "bars"
+        ? Math.max(0, Math.min(100, ((hoveredIdx * 16.6 + 8) / SPARK_W) * 100))
+        : itemCount <= 1
+          ? 50
+          : Math.max(0, Math.min(100, (hoveredIdx / (itemCount - 1)) * 100))
+      : 50;
+  const align = pct < 26 ? "left" : pct > 74 ? "right" : "center";
+
   return (
-    <svg
-      className="ng-kpi-spark"
-      viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
-      preserveAspectRatio="none"
-      aria-hidden
-      onMouseMove={handleMove}
-      onMouseLeave={() => onHoverIndex(null)}
-    >
-      {body}
-    </svg>
+    <div className="ng-kpi-spark-wrap">
+      <svg
+        className="ng-kpi-spark"
+        viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
+        preserveAspectRatio="none"
+        aria-hidden
+        onMouseMove={handleMove}
+        onMouseLeave={() => onHoverIndex(null)}
+      >
+        {body}
+      </svg>
+      {detail && (
+        <div
+          className="ng-kpi-tip"
+          data-align={align}
+          role="tooltip"
+          style={align === "center" ? { left: `${pct.toFixed(1)}%` } : undefined}
+        >
+          <div className="ng-kpi-tip-title" data-tone={detail.tone}>{detail.title}</div>
+          {detail.subtitle && <div className="ng-kpi-tip-sub">{detail.subtitle}</div>}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -192,7 +219,6 @@ export function KpiCard({ category, label, value, badge, trend, trendTone = "neu
 }) {
   const animatedValue = useCountUpDisplay(value);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const hoverDetail = hoveredIdx !== null ? sparkline?.details?.[hoveredIdx] : undefined;
 
   return (
     <div className="ng-kpi" data-category={category} data-auto-height={autoHeight ? "" : undefined} title={title}>
@@ -204,11 +230,7 @@ export function KpiCard({ category, label, value, badge, trend, trendTone = "neu
       </div>
       {trend !== undefined && <div className="ng-kpi-trend" data-tone={trendTone}>{trend}</div>}
       {sparkline && <Sparkline spark={sparkline} category={category} hoveredIdx={hoveredIdx} onHoverIndex={setHoveredIdx} />}
-      {(hoverDetail !== undefined || description !== undefined) && (
-        <div className="ng-kpi-desc" data-active={hoverDetail ? "true" : undefined}>
-          {hoverDetail ?? description}
-        </div>
-      )}
+      {description !== undefined && <div className="ng-kpi-desc">{description}</div>}
     </div>
   );
 }
