@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type MouseEvent, type ReactNode } from "react";
+import { useId, useState, type MouseEvent, type ReactNode } from "react";
 import { SPARK_H, SPARK_W, linePoints, sparkBars, sparkRange, stepPath } from "@/lib/sparkline";
 import { Chip } from "./Chip";
 import { useCountUpDisplay } from "./use-count-up";
@@ -13,12 +13,21 @@ export type KpiTone = "gain" | "loss" | "neutral";
  * - `steps`: contagem acumulada em degraus (vitórias);
  * - `bars`: ganho/perda por corrida (sequência), verde/vermelho. */
 export type KpiSparkline =
-  | { kind: "lines"; current: ReadonlyArray<number | null>; previous?: ReadonlyArray<number | null>; count?: number }
-  | { kind: "steps"; values: ReadonlyArray<number>; count?: number }
-  | { kind: "bars"; values: ReadonlyArray<number> };
+  | { kind: "lines"; current: ReadonlyArray<number | null>; previous?: ReadonlyArray<number | null>; count?: number; details?: ReadonlyArray<string> }
+  | { kind: "steps"; values: ReadonlyArray<number>; count?: number; details?: ReadonlyArray<string> }
+  | { kind: "bars"; values: ReadonlyArray<number>; details?: ReadonlyArray<string> };
 
 const CATEGORY_COLOR: Record<KpiCategory, string> = { sports: "var(--ng-sports)", formula: "var(--ng-formula)", road: "var(--ng-road)" };
 const PREVIOUS_COLOR = "#5C6A9E";
+const SPARK_PAD = 3;
+
+function sparkX(index: number, count: number) {
+  return count <= 1 ? SPARK_W / 2 : (index * SPARK_W) / (count - 1);
+}
+
+function sparkY(value: number, lo: number, hi: number) {
+  return SPARK_H - SPARK_PAD - ((value - lo) / (hi - lo || 1)) * (SPARK_H - 2 * SPARK_PAD);
+}
 
 function areaFromPoints(pts: string): string | null {
   const parts = pts.trim().split(/\s+/).filter(Boolean);
@@ -35,38 +44,32 @@ function lastCoord(pts: string): { x: number; y: number } | null {
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
 }
 
-function Sparkline({ spark, category }: { spark: KpiSparkline; category: KpiCategory }) {
+function Sparkline({
+  spark,
+  category,
+  hoveredIdx,
+  onHoverIndex,
+}: {
+  spark: KpiSparkline;
+  category: KpiCategory;
+  hoveredIdx: number | null;
+  onHoverIndex: (idx: number | null) => void;
+}) {
   const gradId = useId().replace(/:/g, "");
   const color = CATEGORY_COLOR[category];
   let body: ReactNode = null;
+  let itemCount = 0;
+
   if (spark.kind === "lines") {
     const [lo, hi] = sparkRange(spark.previous ? [spark.current, spark.previous] : [spark.current]);
     const count = spark.count ?? Math.max(spark.current.length, spark.previous?.length ?? 0);
+    itemCount = count;
     const curPts = linePoints(spark.current, lo, hi, count);
     const areaD = areaFromPoints(curPts);
     const end = lastCoord(curPts);
-    body = (
-      <>
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.28" />
-            <stop offset="100%" stopColor={color} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {areaD && <path d={areaD} fill={`url(#${gradId})`} />}
-        {spark.previous && <polyline points={linePoints(spark.previous, lo, hi, count)} fill="none" stroke={PREVIOUS_COLOR} strokeWidth={1.8} strokeLinejoin="round" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />}
-        <polyline className="ng-spark-line" points={curPts} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        {end && (
-          <>
-            <circle className="ng-spark-beacon" cx={end.x} cy={end.y} r={4} fill={color} fillOpacity={0.32} />
-            <circle cx={end.x} cy={end.y} r={2.2} fill={color} />
-          </>
-        )}
-      </>
-    );
-  } else if (spark.kind === "steps") {
-    const d = stepPath(spark.values, spark.count);
-    const areaD = d ? `${d}L${SPARK_W},${SPARK_H}L0,${SPARK_H}Z` : null;
+    const hx = hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < count ? sparkX(hoveredIdx, count) : null;
+    const hCur = hoveredIdx !== null ? spark.current[hoveredIdx] ?? null : null;
+    const hPrev = hoveredIdx !== null && spark.previous ? spark.previous[hoveredIdx] ?? null : null;
     body = (
       <>
         <defs>
@@ -76,15 +79,99 @@ function Sparkline({ spark, category }: { spark: KpiSparkline; category: KpiCate
           </linearGradient>
         </defs>
         {areaD && <path d={areaD} fill={`url(#${gradId})`} />}
+        {spark.previous && <polyline points={linePoints(spark.previous, lo, hi, count)} fill="none" stroke={PREVIOUS_COLOR} strokeWidth={1.8} strokeLinejoin="round" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />}
+        <polyline className="ng-spark-line" points={curPts} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        {end && hoveredIdx === null && (
+          <>
+            <circle className="ng-spark-beacon" cx={end.x} cy={end.y} r={4} fill={color} fillOpacity={0.32} />
+            <circle cx={end.x} cy={end.y} r={2.2} fill={color} />
+          </>
+        )}
+        {hx !== null && (
+          <>
+            <line x1={hx} x2={hx} y1={0} y2={SPARK_H} stroke="var(--ng-text)" strokeOpacity={0.28} strokeWidth={1} strokeDasharray="2 2" vectorEffect="non-scaling-stroke" />
+            {hPrev !== null && Number.isFinite(hPrev) && <circle cx={hx} cy={sparkY(hPrev, lo, hi)} r={2.4} fill={PREVIOUS_COLOR} stroke="var(--ng-card)" strokeWidth={1} />}
+            {hCur !== null && Number.isFinite(hCur) && <circle cx={hx} cy={sparkY(hCur, lo, hi)} r={3.2} fill={color} stroke="#FFFFFF" strokeWidth={1.2} />}
+          </>
+        )}
+      </>
+    );
+  } else if (spark.kind === "steps") {
+    const d = stepPath(spark.values, spark.count);
+    const count = spark.count ?? spark.values.length;
+    itemCount = spark.values.length;
+    const max = Math.max(...spark.values, 1);
+    const areaD = d ? `${d}L${SPARK_W},${SPARK_H}L0,${SPARK_H}Z` : null;
+    const hx = hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < spark.values.length ? sparkX(hoveredIdx, count) : null;
+    const hy = hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < spark.values.length ? sparkY(spark.values[hoveredIdx], 0, max) : null;
+    body = (
+      <>
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity="0.22" />
+            <stop offset="100%" stopColor={color} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {areaD && <path d={areaD} fill={`url(#${gradId})`} />}
         <path className="ng-spark-line" d={d} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+        {hx !== null && hy !== null && (
+          <>
+            <line x1={hx} x2={hx} y1={0} y2={SPARK_H} stroke="var(--ng-text)" strokeOpacity={0.28} strokeWidth={1} strokeDasharray="2 2" vectorEffect="non-scaling-stroke" />
+            <circle cx={hx} cy={hy} r={3.2} fill={color} stroke="#FFFFFF" strokeWidth={1.2} />
+          </>
+        )}
       </>
     );
   } else {
-    body = sparkBars(spark.values).map((bar, index) => (
-      <rect key={index} x={bar.x} y={bar.y} width={12} height={bar.h} rx={2} fill={bar.positive ? "var(--ng-gain)" : "var(--ng-loss)"} fillOpacity={0.92} />
-    ));
+    const bars = sparkBars(spark.values);
+    itemCount = bars.length;
+    body = bars.map((bar, index) => {
+      const isActive = hoveredIdx === index;
+      const opacity = hoveredIdx === null ? 0.92 : isActive ? 1 : 0.32;
+      return (
+        <rect
+          key={index}
+          x={bar.x}
+          y={bar.y}
+          width={12}
+          height={bar.h}
+          rx={2}
+          fill={bar.positive ? "var(--ng-gain)" : "var(--ng-loss)"}
+          fillOpacity={opacity}
+          stroke={isActive ? "rgba(255, 255, 255, 0.7)" : "none"}
+          strokeWidth={isActive ? 0.8 : 0}
+        />
+      );
+    });
   }
-  return <svg className="ng-kpi-spark" viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} preserveAspectRatio="none" aria-hidden>{body}</svg>;
+
+  function handleMove(e: MouseEvent<SVGSVGElement>) {
+    if (itemCount <= 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    if (spark.kind === "bars") {
+      const svgX = ratio * SPARK_W;
+      const idx = Math.max(0, Math.min(itemCount - 1, Math.floor((svgX - 2) / 16.6)));
+      onHoverIndex(idx);
+    } else {
+      const idx = itemCount <= 1 ? 0 : Math.round(ratio * (itemCount - 1));
+      onHoverIndex(idx);
+    }
+  }
+
+  return (
+    <svg
+      className="ng-kpi-spark"
+      viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
+      preserveAspectRatio="none"
+      aria-hidden
+      onMouseMove={handleMove}
+      onMouseLeave={() => onHoverIndex(null)}
+    >
+      {body}
+    </svg>
+  );
 }
 
 /** KpiCard do mockup (B.dc.html): barrinha vertical de 4px na cor da categoria dentro do cartão, à
@@ -104,31 +191,11 @@ export function KpiCard({ category, label, value, badge, trend, trendTone = "neu
   title?: string;
 }) {
   const animatedValue = useCountUpDisplay(value);
-
-  function handleMouseMove(e: MouseEvent<HTMLDivElement>) {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    e.currentTarget.style.setProperty("--mx", `${Math.round(x)}px`);
-    e.currentTarget.style.setProperty("--my", `${Math.round(y)}px`);
-    const reduced = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reduced && rect.width > 0 && rect.height > 0) {
-      const rx = ((0.5 - y / rect.height) * 5).toFixed(2);
-      const ry = ((x / rect.width - 0.5) * 5).toFixed(2);
-      e.currentTarget.style.setProperty("--rx", `${rx}deg`);
-      e.currentTarget.style.setProperty("--ry", `${ry}deg`);
-      e.currentTarget.style.setProperty("--ty", "-3px");
-    }
-  }
-
-  function handleMouseLeave(e: MouseEvent<HTMLDivElement>) {
-    e.currentTarget.style.setProperty("--rx", "0deg");
-    e.currentTarget.style.setProperty("--ry", "0deg");
-    e.currentTarget.style.setProperty("--ty", "0px");
-  }
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const hoverDetail = hoveredIdx !== null ? sparkline?.details?.[hoveredIdx] : undefined;
 
   return (
-    <div className="ng-kpi" data-category={category} data-auto-height={autoHeight ? "" : undefined} title={title} onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave}>
+    <div className="ng-kpi" data-category={category} data-auto-height={autoHeight ? "" : undefined} title={title}>
       <span className="ng-kpi-accent" aria-hidden />
       <div className="ng-kpi-label">{label}</div>
       <div className="ng-kpi-value-row">
@@ -136,8 +203,12 @@ export function KpiCard({ category, label, value, badge, trend, trendTone = "neu
         {badge !== undefined && badge !== null && badge !== "" && <Chip variant="solid" license={licenseLetter(String(badge))} title="Safety Rating (iRacing)">{badge}</Chip>}
       </div>
       {trend !== undefined && <div className="ng-kpi-trend" data-tone={trendTone}>{trend}</div>}
-      {sparkline && <Sparkline spark={sparkline} category={category} />}
-      {description !== undefined && <div className="ng-kpi-desc">{description}</div>}
+      {sparkline && <Sparkline spark={sparkline} category={category} hoveredIdx={hoveredIdx} onHoverIndex={setHoveredIdx} />}
+      {(hoverDetail !== undefined || description !== undefined) && (
+        <div className="ng-kpi-desc" data-active={hoverDetail ? "true" : undefined}>
+          {hoverDetail ?? description}
+        </div>
+      )}
     </div>
   );
 }

@@ -358,11 +358,6 @@ button.ng-chip[data-variant="pill"]:hover { border-color: var(--ng-tooltip-borde
  * 4px DENTRO do cartão, à esquerda -- não uma borda superior grossa sobre o canto arredondado. */
 .ng-kpi {
   --kpi-accent: var(--ng-soft);
-  --mx: 50%;
-  --my: 50%;
-  --rx: 0deg;
-  --ry: 0deg;
-  --ty: 0px;
   position: relative;
   overflow: hidden;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, transparent 45%), var(--ng-card);
@@ -378,18 +373,7 @@ button.ng-chip[data-variant="pill"]:hover { border-color: var(--ng-tooltip-borde
   min-width: 0;
   color: var(--ng-text);
   font-family: var(--ng-font-body);
-  transform: perspective(700px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--ty));
   transition: transform .16s var(--t-ease-out, ease), border-color .18s ease, box-shadow .18s ease;
-  will-change: transform;
-}
-.ng-kpi::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(240px circle at var(--mx) var(--my), color-mix(in srgb, var(--kpi-accent) 24%, transparent), transparent 70%);
-  transition: opacity .2s ease;
 }
 .ng-kpi::after {
   content: "";
@@ -403,10 +387,10 @@ button.ng-chip[data-variant="pill"]:hover { border-color: var(--ng-tooltip-borde
   pointer-events: none;
 }
 .ng-kpi:hover {
-  border-color: color-mix(in srgb, var(--kpi-accent) 62%, var(--ng-border));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 18px 36px -18px rgba(0, 0, 0, 0.92), 0 0 24px -14px color-mix(in srgb, var(--kpi-accent) 45%, transparent);
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--kpi-accent) 52%, var(--ng-border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 16px 32px -18px rgba(0, 0, 0, 0.88);
 }
-.ng-kpi:hover::before { opacity: 1; }
 .ng-kpi[data-category="sports"] { --kpi-accent: var(--ng-sports); }
 .ng-kpi[data-category="formula"] { --kpi-accent: var(--ng-formula); }
 .ng-kpi[data-category="road"] { --kpi-accent: var(--ng-road); }
@@ -427,8 +411,9 @@ button.ng-chip[data-variant="pill"]:hover { border-color: var(--ng-tooltip-borde
 .ng-kpi-trend { font-size: var(--text-base); font-weight: 500; color: var(--ng-muted); }
 .ng-kpi-trend[data-tone="gain"] { color: var(--ng-gain); }
 .ng-kpi-trend[data-tone="loss"] { color: var(--ng-loss); }
-.ng-kpi-spark { width: 100%; height: 34px; margin-top: 2px; display: block; }
-.ng-kpi-desc { font-size: var(--text-sm); color: var(--ng-soft); }
+.ng-kpi-spark { width: 100%; height: 34px; margin-top: 2px; display: block; cursor: crosshair; overflow: visible; }
+.ng-kpi-desc { font-size: var(--text-sm); color: var(--ng-soft); transition: color var(--t-fast, 120ms ease); }
+.ng-kpi-desc[data-active="true"] { color: var(--ng-text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .ng-category-heading { display: flex; align-items: center; gap: var(--space-2); font-family: var(--ng-font-display); font-weight: 600; font-size: var(--text-md); letter-spacing: .1em; text-transform: uppercase; color: var(--ng-text); }
 .ng-category-swatch { width: 10px; height: 10px; border-radius: var(--radius-sm); background: var(--ng-soft); }

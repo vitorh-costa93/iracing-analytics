@@ -312,6 +312,23 @@ export default function Home() {
     const toneOf = (diff: number | null): KpiTone => (diff === null || diff === 0 ? "neutral" : diff > 0 ? "gain" : "loss");
     const arrow = (diff: number) => (diff > 0 ? "↗" : diff < 0 ? "↘" : "→");
     const rvseTotal = rvse?.residualTotal ?? null;
+    const lineCount = Math.max(current.length, previous.length);
+    const irDetails = Array.from({ length: lineCount }, (_, idx) => {
+      const cur = current[idx] ?? null;
+      const prev = previous[idx] ?? null;
+      const diff = cur !== null && prev !== null ? ` (${signedNumber(cur - prev)})` : "";
+      return `W${idx + 1}: ${cur !== null ? cur.toLocaleString("pt-BR") : "—"}${prev !== null ? ` · ${prevShort}: ${prev.toLocaleString("pt-BR")}` : ""}${diff}`;
+    });
+    const shortTrackName = (t: string) => (t.length > 20 ? `${t.slice(0, 19)}…` : t);
+    const shortRaceDate = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+    const winDetails = rows.map((race, idx) => {
+      const w = winSteps[idx];
+      return `${shortRaceDate(race.startedAt)} · ${shortTrackName(race.track)} · ${race.finishPosition === 1 ? "P1 · " : ""}${w} ${w === 1 ? "vitória" : "vitórias"}`;
+    });
+    const recentRows = rows.slice(-12);
+    const barDetails = recentRows.map((race) =>
+      `${shortRaceDate(race.startedAt)} · ${shortTrackName(race.track)} · ${race.delta !== null ? `${signedNumber(race.delta)} iR` : "—"}`,
+    );
     return {
       key,
       category: key as KpiCategory,
@@ -322,19 +339,19 @@ export default function Home() {
           badge={kpi.safetyRating.currentDisplay ?? undefined}
           trend={iratingDiff === null ? "Sem comparação anterior" : `${arrow(iratingDiff)} ${signedNumber(iratingDiff)} vs. ${prevShort} ${weekShort(kpi.irating.week)}`}
           trendTone={toneOf(iratingDiff)}
-          sparkline={current.some((v) => v !== null) ? { kind: "lines", current, previous: previous.some((v) => v !== null) ? previous : undefined, count: Math.max(current.length, previous.length) } : undefined}
+          sparkline={current.some((v) => v !== null) ? { kind: "lines", current, previous: previous.some((v) => v !== null) ? previous : undefined, count: lineCount, details: irDetails } : undefined}
           description={`Tracejado: ${prevShort}${kpi.irating.previousSameWeek === null ? "" : ` · ${prevShort} na mesma week: ${kpi.irating.previousSameWeek.toLocaleString("pt-BR")}`}`} />,
         <KpiCard key="w" category={key} label="Vitórias"
           value={kpi.wins.current === null ? "—" : kpi.wins.current.toLocaleString("pt-BR")}
           trend={winsDiff === null ? "Sem comparação anterior" : `${arrow(winsDiff)} ${signedNumber(winsDiff)} vs. ${prevShort}`}
           trendTone={toneOf(winsDiff)}
-          sparkline={winSteps.length ? { kind: "steps", values: winSteps } : undefined}
+          sparkline={winSteps.length ? { kind: "steps", values: winSteps, details: winDetails } : undefined}
           description={`Vitórias registradas · ${prevShort}: ${kpi.wins.previous?.toLocaleString("pt-BR") ?? "—"}`} />,
         <KpiCard key="rvse" category={key} label="Resultado vs Esperado"
           value={rvseTotal === null ? "—" : signedNumber(rvseTotal)}
           trend={rvse && rvse.realDelta !== null && rvse.expectedDelta !== null ? `Real ${signedNumber(rvse.realDelta)} vs. Esp ${signedNumber(rvse.expectedDelta)}` : "Sem campo importado"}
           trendTone={toneOf(rvseTotal)}
-          sparkline={rows.length ? { kind: "bars", values: rows.slice(-12).map((race) => race.delta ?? 0) } : undefined}
+          sparkline={recentRows.length ? { kind: "bars", values: recentRows.map((race) => race.delta ?? 0), details: barDetails } : undefined}
           description={rvse && rvse.races > 0 ? `${rvse.races} corridas · média ${signedNumber(rvse.residualAvg ?? 0, 1)}/corrida` : "Importe o campo via agente"} />,
       ],
     };
