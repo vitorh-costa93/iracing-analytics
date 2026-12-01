@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { ImagePlus, Send, Sparkles, Trash2, X } from "lucide-react";
 
 type ChatMessage = {
@@ -263,7 +264,7 @@ export function SetupAssistantDrawer({
                 )}
                 {message.role === "assistant" ? (
                   <div className="ngs-markdown">
-                    <ReactMarkdown>{message.content}</ReactMarkdown>
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
                   </div>
                 ) : (
                   <span>{message.content}</span>
