@@ -1,4 +1,4 @@
-import { CACHE_TAGS as T, withInvalidate } from "@/lib/cache";
+import { CACHE_TAGS as T, invalidate } from "@/lib/cache";
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin as db } from '@/lib/supabase-admin';
 import { parseAgentResult, AgentValidationError } from '@/lib/agent-result';
@@ -157,17 +157,24 @@ async function handlePost(request:NextRequest){
    if(fixedError)throw new Error('setup');
    row.setup_kind=classifyAgainstFixed(setupRows,(fixed??[]).map(r=>r.decoded_params));
    const {error:setupCommitError}=await db.rpc('agent_commit_setup',{p_device:device.id,p_key:key,p_lease:admission.lease,p_row:row});
-   if(setupCommitError)throw new Error('commit');return reply(200,'stored');
+   if(setupCommitError)throw new Error('commit');
+   await invalidate(T.syncStatus);
+   return reply(200,'stored');
   }
   if(referenceCsv!==null){
    const {error:refUploadError}=await db.storage.from('telemetry-references').upload(String(row.storage_path),new Blob([referenceCsv],{type:'text/csv'}),{upsert:true,contentType:'text/csv'});
    if(refUploadError)throw new Error('upload');
    const {error:refCommitError}=await db.rpc('agent_commit_reference',{p_device:device.id,p_key:key,p_lease:admission.lease,p_row:row});
-   if(refCommitError)throw new Error('commit');return reply(200,'stored');
+   if(refCommitError)throw new Error('commit');
+   await invalidate(T.telemetryRef, T.laps, T.syncStatus);
+   return reply(200,'stored');
   }
   const {error:commitError}=await db.rpc('agent_commit',{p_device:device.id,p_key:key,p_lease:admission.lease,p_kind:body.kind,p_row:row,p_session:session});
-  if(commitError)throw new Error('commit');return reply(200,'stored');
+  if(commitError)throw new Error('commit');
+  if(body.kind==='result'||body.kind==='ibt_result') await invalidate(T.results, T.laps, T.syncStatus);
+  else await invalidate(T.syncStatus);
+  return reply(200,'stored');
  }catch(error){if(error instanceof AgentValidationError)return reply(422,'invalid_payload');return reply(503,'temporarily_unavailable',120);}
 }
 
-export const POST = withInvalidate(handlePost, [T.results, T.laps, T.telemetryRef, T.syncStatus]);
+export { handlePost as POST };

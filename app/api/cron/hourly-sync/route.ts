@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { POST as syncCatalogAndStatistics } from "@/app/api/sync/all/route";
 import { POST as syncIncrementalSessions } from "@/app/api/sync/incremental/route";
 import { POST as syncRatingHistory } from "@/app/api/sync/rating-history/route";
-import { runTelemetryBackfill } from "@/lib/telemetry-backfill";
 
 async function readStep(name: string, response: Response) {
   const result = await response.json();
@@ -32,8 +31,7 @@ async function handleGet(request: NextRequest) {
     const catalog = await readStep("catalog", await syncCatalogAndStatistics());
     const sessions = await readStep("sessions", await syncIncrementalSessions());
     const ratingHistory = await readStep("ratingHistory", await syncRatingHistory());
-    const telemetryBackfill = await runTelemetryBackfill();
-    return NextResponse.json({ status: "ok", catalog, sessions, ratingHistory, telemetryBackfill });
+    return NextResponse.json({ status: "ok", catalog, sessions, ratingHistory });
   } catch (error) {
     return NextResponse.json(
       { status: "error", message: error instanceof Error ? error.message : String(error) },

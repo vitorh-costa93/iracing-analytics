@@ -39,6 +39,13 @@ export async function GET(
       }
     }
 
+    if (id.startsWith("ira_")) {
+      return NextResponse.json(
+        { status: "error", code: "storage_budget_or_unavailable", message: "Telemetria temporariamente indisponível (limite diário de download atingido)." },
+        { status: 429, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
     const token = process.env.GARAGE61_API_TOKEN;
     if (!token) {
       return NextResponse.json({ status: "error", message: "GARAGE61_API_TOKEN não configurado" }, { status: 500, headers: { "Cache-Control": "no-store" } });
