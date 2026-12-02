@@ -55,7 +55,7 @@ type Garage61LapPayload = {
   p2pCount?: number;
 };
 
-type LapRow = { id: string; car_id: number | null; track_id: number | null; garage61_payload: Garage61LapPayload | null };
+type LapRow = { id: string; car_id: number | null; track_id: number | null; telemetry_path: string | null; garage61_payload: Garage61LapPayload | null };
 
 function isEligibleLap(lap: Garage61LapPayload, weekStart: Date, weekEnd: Date) {
   if (!lap.startTime || !lap.clean || !lap.canViewTelemetry) return false;
@@ -202,12 +202,15 @@ async function handleGet() {
     // is picking up a NEW lap the sync hasn't reached yet, not the whole page.
     let lapsData: LapRow[] = [];
     if (carIds.length && trackIds.length) {
+      const lapWindowStart = new Date(weekStart.getTime() - 24 * 60 * 60_000).toISOString();
       const { data, error } = await supabaseAdmin
         .from("laps")
-        .select("id,car_id,track_id,garage61_payload")
+        .select("id,car_id,track_id,telemetry_path,garage61_payload")
         .eq("driver_id", driver.id)
         .in("car_id", carIds)
-        .in("track_id", trackIds);
+        .in("track_id", trackIds)
+        .not("telemetry_path", "is", null)
+        .gte("created_at", lapWindowStart);
       if (error) throw error;
       lapsData = (data ?? []) as LapRow[];
     }
