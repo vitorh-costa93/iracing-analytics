@@ -1,5 +1,9 @@
 # Continuidade — iracing-analytics
 
+## Referência Mercedes/Suzuka — 03/12/2026
+- Objetivo: recuperar comparação ausente. O IBT de referência usa setup `Rv2` e registra distância ligeiramente negativa na amostra após a linha; ambos eram descartados pelo agente.
+- Alterados `agent/ReferenceFinder.cs`, `agent/Ibt.cs`, `agent/Program.cs` e `components/ActiveWeekTelemetry.tsx`: reconhecimento do setup, cruzamento, varredura direcionada e estado visível na Visão Geral. Referência local enfileirada pelo agente atualizado; conferir envio em produção. Testes da aplicação e build passaram; autoteste do agente passou.
+
 ## Desbloqueio do Storage `telemetry` & Resiliência do Agente (`429 storage` / Practice cap) — 01/12/2026
 - **Limpeza segura do Storage (`scripts/prune-telemetry-storage.mjs`):** Bucket `telemetry` havia atingido `765.37 MiB` (acima do teto de `700 MiB` em `agent_reserve`, gerando `HTTP 429 storage` com trava de 24h na fila de Suzuka). Criado script idempotente (`--dry-run` / `--apply`) que preservou **100%** das voltas de **Race** da season atual (`35`), até **12** voltas limpas mais rápidas por `(car_id, track_id)` na season atual (para `CarCompareView`) e a melhor volta por `(car_id, track_id)` das seasons anteriores (`1.795` objetos protegidos), removendo `790` objetos antigos (`345.40 MiB` liberados, reduzindo o bucket para `419.97 MiB`) e limpando `telemetry_path` nas `laps` correspondentes sem apagar registros nem resultados.
 - **Desacoplamento de `429` no agente (`agent/Store.cs`, `agent/Program.cs`):** Adicionado `TelemetryBlockedUntil` em `State`: respostas `429` com `status` `"storage"` ou `"budget"` bloqueiam apenas itens de telemetria (`!exempt`), mantendo `result`, `ibt_result` e `ibt_setup` livres para envio imediato.

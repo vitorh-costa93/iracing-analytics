@@ -1,5 +1,7 @@
 # Racing Analytics — contexto do projeto
 
+Atualização de 03/12/2026: referências IBT com setup de corrida versionado (por exemplo, `Rv2`) são elegíveis; variantes de quali como `Qv2` continuam recusadas. O agente aceita a pequena distância negativa que o iRacing pode registrar na amostra imediatamente após a linha, preservando a exigência de cruzamento observado e volta limpa. Na Visão Geral, estados de carregamento, ausência ou erro da comparação ficam visíveis junto ao mapa.
+
 ## Frescor de resultados após ingestão — 21/10/2026
 - Corrigida distribuição do orçamento persistente: 64 atualizações reservadas para resultados/referências, 128 normais, com empréstimo das vagas normais livres e teto total de 192/dia intacto. Telemetria frequente não consome a reserva de resultados.
 - Aquecimento elimina versões obsoletas e respostas ainda frescas da seleção; prioriza overview/semana/corrida/report. Status e overview no navegador revalidam leituras com cache ao voltar do simulador e enquanto visíveis (120s), sem executar sync externo.

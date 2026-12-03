@@ -249,7 +249,7 @@ export default function ActiveWeekTelemetry({
       .catch((reason) => { if (active) { setReferenceMessage(reason instanceof Error ? reason.message : String(reason)); setReferenceMessageError(true); } })
       .finally(() => active && setReferenceLoading(false));
     return () => { active = false; };
-  }, [selected]);
+  }, [selected, retryCount]);
 
   const corners = useMemo(() => (trace && selected ? detectCorners(trace.points, selected.track.name, selected.track.variant ?? "") : []), [trace, selected]);
   const comparison = useMemo(() => {
@@ -467,6 +467,17 @@ export default function ActiveWeekTelemetry({
 
       {embedded && !selected && (
         <div className="ngt-state">Sem atividade nesta semana para este contexto.</div>
+      )}
+
+      {embedded && selected && !comparison && (
+        <div className="ngt-state" role={error || referenceMessageError ? "alert" : "status"}>
+          {traceLoading || referenceLoading ? "Carregando a comparação de telemetria…"
+            : error ? <>{error} <button type="button" className="ngt-link-button" onClick={retry}>Tentar novamente</button></>
+            : !selected.bestLap ? "Ainda não há uma volta elegível com telemetria para este carro e pista."
+            : referenceMessage ? <>{referenceMessage} <button type="button" className="ngt-link-button" onClick={retry}>Tentar novamente</button></>
+            : !referenceTrace ? <>Ainda não há referência de corrida para este carro e pista. {uploadButton("Enviar referência")}</>
+            : "Não foi possível alinhar amostras suficientes entre a sua volta e a referência."}
+        </div>
       )}
 
       {selected && (

@@ -19,15 +19,15 @@ static class ReferenceFinder
     public static string SetupsRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "iRacing", "setups");
     public static string SeasonFolder(int year, int quarter) => $"{year % 100:00}S{quarter}";
     internal static bool IsRaceReference(string sessionType,string file,bool declaredRace=false) =>
-        !Regex.IsMatch(file,@"(?:^|[^a-z])(?:q|qual|quali|qualy|qualify|qualifying)(?:[^a-z]|$)",RegexOptions.IgnoreCase)
-        && (sessionType=="Race" || sessionType=="Practice" && (declaredRace||Regex.IsMatch(file,@"(?:^|[^a-z])(?:race|r)(?:[^a-z]|$)",RegexOptions.IgnoreCase)));
+        !Regex.IsMatch(file,@"(?:^|[^a-z])(?:q(?:v\d+)?|qual|quali|qualy|qualify|qualifying)(?:[^a-z0-9]|$)",RegexOptions.IgnoreCase)
+        && (sessionType=="Race" || sessionType=="Practice" && (declaredRace||Regex.IsMatch(file,@"(?:^|[^a-z])(?:race|r(?:v\d+)?)(?:[^a-z0-9]|$)",RegexOptions.IgnoreCase)));
     internal static string Fingerprint(string root,string car,int? year,int? quarter)
     {
         if(!SafeName.IsMatch(car)||car.Contains(".."))return "";
         var folder=Path.Combine(root,car);if(!Directory.Exists(folder))return "";
         var season=year is >0&&quarter is >0?Path.Combine(folder,SeasonFolder(year.Value,quarter.Value)):Directory.EnumerateDirectories(folder).Where(d=>Regex.IsMatch(Path.GetFileName(d),@"^\d{2}S[1-4]$")).OrderByDescending(d=>d,StringComparer.OrdinalIgnoreCase).FirstOrDefault();
         if(season is null||!Directory.Exists(season))return "";
-        return Ibt.Hash(Encoding.UTF8.GetBytes(string.Join('|',Directory.EnumerateFiles(season,"*.ibt").OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).Take(MaxFiles).Select(p=>$"{Path.GetFileName(p)}:{new FileInfo(p).Length}:{File.GetLastWriteTimeUtc(p).Ticks}"))+":"+File.GetLastWriteTimeUtc(Path.Combine(season,"reference-race.json")).Ticks+":policy2"));
+        return Ibt.Hash(Encoding.UTF8.GetBytes(string.Join('|',Directory.EnumerateFiles(season,"*.ibt").OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).Take(MaxFiles).Select(p=>$"{Path.GetFileName(p)}:{new FileInfo(p).Length}:{File.GetLastWriteTimeUtc(p).Ticks}"))+":"+File.GetLastWriteTimeUtc(Path.Combine(season,"reference-race.json")).Ticks+":policy3"));
     }
 
     internal static (string car, int track, int? year, int? quarter)? PeekTarget(Stream stream)

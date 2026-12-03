@@ -100,7 +100,10 @@ static class Ibt
         for (var n = 0; n < records; n++)
         {
             stream.ReadExactly(row); var nextLap = (int)V("Lap"); var nextSession = (int)V("SessionNum"); var time = V("SessionTime"); var dist = V("LapDistPct");
-            if (!double.IsFinite(time) || !double.IsFinite(dist) || dist < 0 || dist > 1 || nextLap < 1) continue;
+            // iRacing can report a tiny negative distance on the first sample after the line.
+            // Keep the observed lap transition; rejecting it loses the complete preceding lap.
+            if (!double.IsFinite(time) || !double.IsFinite(dist) || dist < -0.001 || dist > 1 || nextLap < 1) continue;
+            dist = Math.Max(0, dist);
             if (nextLap != lap || nextSession != session)
             {
                 var output = Finish(time, nextSession == session && nextLap == lap + 1); if (output is not null) collected.Add(output.Value);

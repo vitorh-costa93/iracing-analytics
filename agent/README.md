@@ -92,6 +92,8 @@ Correção de 14/10/2026: referências são verificadas também a partir dos cab
 
 Recuperação explícita, com a bandeja fechada: `--scan-references --out resumo.txt` enfileira referências para até 12 combinações recentes; `--requeue-telemetry arquivo.ibt` reenfileira voltas desse arquivo sem apagar checkpoints. Reabra a bandeja para enviar, respeitando a mesma cota. O servidor usa recibos v2 e repara apenas registros nativos de identidade correspondente. A retenção usa o calendário oficial quando falta season no payload; ausência de metadados não autoriza exclusão.
 
+Para verificar uma combinação recente a partir de um IBT específico, use `--scan-reference-file "arquivo.ibt" --out resumo.txt` com a bandeja fechada. O agente reconhece setups de corrida versionados como `Rv2`, mantendo a recusa de `Qv2`, e aceita distância ligeiramente negativa na amostra após a linha sem dispensar o cruzamento observado.
+
 ```powershell
 dotnet build agent/RacingAgent.csproj
 dotnet run --project agent/RacingAgent.csproj -- --self-test "$env:TEMP\racing-agent-checks.txt"

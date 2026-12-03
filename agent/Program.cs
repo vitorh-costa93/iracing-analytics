@@ -65,6 +65,8 @@ static class Program
             if (args.Contains("--backfill")) { foreach (var file in Sources()) { try { store.Collect(file, true); } catch (IOException) { } } return; }
             if (args.Contains("--backfill-setups")) { var queued = 0; foreach (var file in Sources().Where(f => f.EndsWith(".ibt", StringComparison.OrdinalIgnoreCase))) { try { using var ibt = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite); if (store.EnqueueSetup(ibt)) queued++; } catch (IOException) { } } Console.WriteLine($"Setups enfileirados: {queued}"); return; }
             if (args.Contains("--scan-references")) { var report=store.ScanReferences(Sources(),force:true,limit:12); var output=Array.IndexOf(args,"--out"); if(output>=0&&output+1<args.Length)File.WriteAllText(args[output+1],report); return; }
+            var scanReferenceFile = Array.IndexOf(args, "--scan-reference-file");
+            if (scanReferenceFile >= 0 && scanReferenceFile + 1 < args.Length) { var report = store.ScanReferences(new[] { args[scanReferenceFile + 1] }, force:true, limit:1); var output = Array.IndexOf(args, "--out"); if (output >= 0 && output + 1 < args.Length) File.WriteAllText(args[output + 1], report); return; }
             var requeue=Array.IndexOf(args,"--requeue-telemetry");
             if(requeue>=0) {
                 if(requeue+1>=args.Length)throw new ArgumentException("Arquivo obrigatório"); using var input=File.OpenRead(args[requeue+1]);
@@ -295,6 +297,7 @@ static class SelfTest
             checks.Add("Reference scan rotates bounded batches without starving older combinations: OK");
             if(!ReferenceFinder.IsRaceReference("Race","stable race.ibt")||ReferenceFinder.IsRaceReference("Qualify","race.ibt",true)||ReferenceFinder.IsRaceReference("Practice","imola quali.ibt",true)||ReferenceFinder.IsRaceReference("Practice","unknown.ibt")||!ReferenceFinder.IsRaceReference("Practice","coach.ibt",true))throw new Exception("reference race policy");
             if(!ReferenceFinder.IsRaceReference("Practice","x.ibt P1Doks_PorscheGTP_LeMans_R_26S4W7")||ReferenceFinder.IsRaceReference("Practice","x.ibt P1Doks_PorscheGTP_LeMans_Q_26S4W7"))throw new Exception("reference setup-name policy");
+            if(!ReferenceFinder.IsRaceReference("Practice","x.ibt P1Doks_MercedesGT3_Suzuka_GTS_Rv2_26S4W12")||ReferenceFinder.IsRaceReference("Practice","race.ibt P1Doks_MercedesGT3_Suzuka_GTS_Qv2_26S4W12")||ReferenceFinder.IsRaceReference("Practice","driver2.ibt"))throw new Exception("reference versioned setup policy");
             checks.Add("Reference policy: Race or declared race setup Test Drive, never qualifying: OK");
             File.WriteAllLines(output, checks.Append("PASS"));
         }
