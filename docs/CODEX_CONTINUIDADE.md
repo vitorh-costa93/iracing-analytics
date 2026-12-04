@@ -1,5 +1,8 @@
 # Continuidade — iracing-analytics
 
+## Marcadores do mapa — 04/12/2026
+- Reduzidos os marcadores de curvas em `components/telemetry/LapMap.tsx`; a área de toque permanece ampliada e transparente em `app/night-grid-telemetry.css`, inclusive para rótulos longos.
+
 ## Referência Mercedes/Suzuka — 03/12/2026
 - Objetivo: recuperar comparação ausente. O IBT de referência usa setup `Rv2` e registra distância ligeiramente negativa na amostra após a linha; ambos eram descartados pelo agente.
 - Alterados `agent/ReferenceFinder.cs`, `agent/Ibt.cs`, `agent/Program.cs` e `components/ActiveWeekTelemetry.tsx`: reconhecimento do setup, cruzamento, varredura direcionada e estado visível na Visão Geral. Referência enviada e registrada em produção; leitura temporariamente bloqueada porque o orçamento diário de Storage foi atingido. Testes da aplicação e build passaram; autoteste do agente passou; deployment de produção ativo.

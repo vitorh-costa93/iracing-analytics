@@ -128,7 +128,8 @@ export default function LapMap({ trace, referenceTrace, trackId, variant, range 
           const point = nearestGpsPoint(gps, wrapDistance(marker.distance));
           if (!point) return null;
           const [x, y] = xy(point);
-          const r = (marker.label.length > 3 ? 13 : 10) * k;
+          const longLabel = marker.label.length > 3;
+          const r = (longLabel ? 10 : 7.5) * k;
           return (
             <g key={marker.id} className="ngt-map-marker" data-tone={marker.tone} role="button" tabIndex={0}
               aria-label={`Abrir ${marker.label}`}
@@ -136,9 +137,9 @@ export default function LapMap({ trace, referenceTrace, trackId, variant, range 
               onClick={() => onMarkerClick?.(marker.id)}
               onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onMarkerClick?.(marker.id); } }}>
               <title>{`Abrir ${marker.label}`}</title>
-              <circle cx={x} cy={y} r={r + 6 * k} fill="transparent" />
+              <circle className="ngt-map-marker-hit" cx={x} cy={y} r={19 * k} />
               <circle cx={x} cy={y} r={r} style={{ strokeWidth: k }} />
-              <text x={x} y={y + 3.5 * k} textAnchor="middle" style={{ fontSize: `${(marker.label.length > 3 ? 8.5 : 10) * k}px` }}>{marker.label}</text>
+              <text x={x} y={y + 2.7 * k} textAnchor="middle" textLength={marker.label.length > 5 ? 18 * k : undefined} lengthAdjust="spacingAndGlyphs" style={{ fontSize: `${(longLabel ? 7 : 8) * k}px` }}>{marker.label}</text>
             </g>
           );
         })}

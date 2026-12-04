@@ -96,6 +96,7 @@
 .ngt-map-marker circle { stroke: var(--ngt-axis); cursor: pointer; }
 .ngt-map-marker[data-tone="loss"] circle { fill: var(--ngt-loss-fill); }
 .ngt-map-marker[data-tone="gain"] circle { fill: var(--ngt-gain-fill); }
+.ngt-map-marker[data-tone] .ngt-map-marker-hit, .ngt-map-marker:hover .ngt-map-marker-hit { fill: transparent; stroke: none; pointer-events: all; }
 .ngt-map-marker text { font-family: var(--ng-font-body); font-weight: 600; fill: var(--ng-text); pointer-events: none; }
 .ngt-map-marker:hover circle { stroke: var(--ng-text); }
 .ngt-ball-halo { fill: var(--ng-loss); fill-opacity: .25; }
