@@ -82,11 +82,9 @@ export default function LapMap({ trace, referenceTrace, trackId, variant, range 
   const projectGps = createTrackProjector(boundsPoints.map((point) => ({ lat: Number(point.lat), lon: Number(point.lon) })), width, height, 18, false, preferLandscape);
   const project = (point: GpsLike) => projectGps({ lat: Number(point.lat), lon: Number(point.lon) });
   const xy = (point: GpsLike) => project(point).split(",").map(Number) as [number, number];
-  const isFullTrackView = !zoomed && boundaryPoints.length > 0;
-  // Zoom padrão do popup mais contido que o fillScale bruto (até 2.5x): com mais contexto ao redor
-  // (mapRange acima), preencher o quadro inteiro voltaria a engolir as curvas vizinhas. O zoom manual
-  // (roda do mouse ou pinça no toque, lib/useMapZoomPan.ts) continua disponível até 40x.
-  const initialScale = isFullTrackView ? 1 : Math.min(1.3, projectGps.fillScale);
+  // Zoom inicial 1x mantém 100% do traçado do contexto (mapRange) enquadrado com padding, sem cortar bordas.
+  // O zoom manual (roda do mouse ou pinça no toque, lib/useMapZoomPan.ts) continua disponível até 40x.
+  const initialScale = 1;
   // resetKey inclui o trecho no popup: anterior/próxima reenquadra, o hover nunca mexe na câmera.
   const resetKey = zoomed && range ? `${trackId}:${range[0].toFixed(2)}:${range[1].toFixed(2)}` : trackId;
   const { svgRef, camera, isDragging, onMouseDown, onTouchStart, transform } = useMapZoomPan(width, height, true, resetKey, initialScale);

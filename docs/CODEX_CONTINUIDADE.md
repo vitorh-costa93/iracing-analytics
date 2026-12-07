@@ -1,5 +1,9 @@
 # Continuidade — iracing-analytics
 
+## Assistente e mapa local — 07/12/2026
+- Corrigida a continuação de ferramentas do assistente usando `previous_response_id`; mapa local inicia em escala 1 para não cortar o traçado selecionado.
+- Arquivos: `app/api/setup/assistant/route.ts`, `components/telemetry/LapMap.tsx`. Testes: 557 passaram, um ignorado; build aprovado. Validar o fluxo com imagem e ferramentas e o enquadramento em produção.
+
 ## Marcadores do mapa — 04/12/2026
 - Reduzidos os marcadores de curvas em `components/telemetry/LapMap.tsx`; a área de toque permanece ampliada e transparente em `app/night-grid-telemetry.css`, inclusive para rótulos longos.
 

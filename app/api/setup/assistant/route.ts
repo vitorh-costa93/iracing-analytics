@@ -517,6 +517,7 @@ export async function POST(request: NextRequest) {
     });
 
     let reply: string | null = null;
+    let previousResponseId: string | undefined;
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
       const response = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
@@ -525,6 +526,7 @@ export async function POST(request: NextRequest) {
           model,
           instructions,
           input: inputItems,
+          ...(previousResponseId ? { previous_response_id: previousResponseId } : {}),
           tools: TOOLS,
           tool_choice: round < MAX_TOOL_ROUNDS ? "auto" : "none",
           reasoning: { effort: "medium" },
@@ -533,6 +535,7 @@ export async function POST(request: NextRequest) {
       });
 
       const data = (await response.json()) as {
+        id?: string;
         output_text?: string;
         output?: ResponsesOutputItem[];
         usage?: unknown;
@@ -553,9 +556,7 @@ export async function POST(request: NextRequest) {
       const toolCalls = output.filter((item) => item.type === "function_call" && item.name && item.call_id);
 
       if (toolCalls.length > 0 && round < MAX_TOOL_ROUNDS) {
-        for (const item of output) {
-          if (item.type === "function_call") inputItems.push(item as unknown as Record<string, unknown>);
-        }
+        if (!data.id) throw new Error("Resposta da API sem identificador para continuar as ferramentas.");
         const results = await Promise.all(
           toolCalls.map(async (tc) => ({
             type: "function_call_output",
@@ -563,7 +564,8 @@ export async function POST(request: NextRequest) {
             output: await runTool(tc.name!, tc.arguments ?? "{}", catalog),
           }))
         );
-        inputItems.push(...results);
+        previousResponseId = data.id;
+        inputItems.splice(0, inputItems.length, ...results);
         continue;
       }
 

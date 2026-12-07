@@ -1,5 +1,7 @@
 # Racing Analytics — contexto do projeto
 
+O assistente de setups continua chamadas de ferramentas pela Responses API usando o identificador da resposta anterior, preservando o contexto de raciocínio. Os mapas locais de trechos iniciam em escala 1 para manter o traçado selecionado enquadrado; zoom manual continua disponível.
+
 Atualização de 03/12/2026: referências IBT com setup de corrida versionado (por exemplo, `Rv2`) são elegíveis; variantes de quali como `Qv2` continuam recusadas. O agente aceita a pequena distância negativa que o iRacing pode registrar na amostra imediatamente após a linha, preservando a exigência de cruzamento observado e volta limpa. Na Visão Geral, estados de carregamento, ausência ou erro da comparação ficam visíveis junto ao mapa.
 
 ## Frescor de resultados após ingestão — 21/10/2026
