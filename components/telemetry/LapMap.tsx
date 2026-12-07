@@ -109,7 +109,9 @@ export default function LapMap({ trace, referenceTrace, trackId, variant, range 
   const hover = hoverDistance !== null ? wrapDistance(hoverDistance) : null;
   const hoverOwn = hover !== null ? nearestGpsPoint(gps, hover) : null;
   const hoverRef = hover !== null && refGps.length ? nearestGpsPoint(refGps, hover) : null;
-  const k = 1 / camera.scale; // marcadores e bolinhas mantêm o tamanho na tela em qualquer zoom
+  const k = 1 / camera.scale; // bolinhas de hover mantêm o tamanho na tela em qualquer zoom
+  // Marcadores de curva: tamanho base legível no zoom 1x e crescem suavemente conforme o usuário dá zoom.
+  const mk = 1 / Math.pow(camera.scale, 0.55);
 
   return (
     <svg ref={svgRef} className="ngt-map" data-variant={variant} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet"
@@ -129,7 +131,7 @@ export default function LapMap({ trace, referenceTrace, trackId, variant, range 
           if (!point) return null;
           const [x, y] = xy(point);
           const longLabel = marker.label.length > 3;
-          const r = (longLabel ? 10 : 7.5) * k;
+          const r = (longLabel ? 13 : 10) * mk;
           return (
             <g key={marker.id} className="ngt-map-marker" data-tone={marker.tone} role="button" tabIndex={0}
               aria-label={`Abrir ${marker.label}`}
@@ -137,9 +139,9 @@ export default function LapMap({ trace, referenceTrace, trackId, variant, range 
               onClick={() => onMarkerClick?.(marker.id)}
               onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onMarkerClick?.(marker.id); } }}>
               <title>{`Abrir ${marker.label}`}</title>
-              <circle className="ngt-map-marker-hit" cx={x} cy={y} r={19 * k} />
-              <circle cx={x} cy={y} r={r} style={{ strokeWidth: k }} />
-              <text x={x} y={y + 2.7 * k} textAnchor="middle" textLength={marker.label.length > 5 ? 18 * k : undefined} lengthAdjust="spacingAndGlyphs" style={{ fontSize: `${(longLabel ? 7 : 8) * k}px` }}>{marker.label}</text>
+              <circle className="ngt-map-marker-hit" cx={x} cy={y} r={20 * mk} />
+              <circle cx={x} cy={y} r={r} style={{ strokeWidth: 1.25 * mk }} />
+              <text x={x} y={y + 3.2 * mk} textAnchor="middle" textLength={marker.label.length > 5 ? 21 * mk : undefined} lengthAdjust="spacingAndGlyphs" style={{ fontSize: `${(longLabel ? 8.5 : 9.5) * mk}px` }}>{marker.label}</text>
             </g>
           );
         })}
