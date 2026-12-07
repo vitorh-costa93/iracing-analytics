@@ -19,7 +19,11 @@ export async function checkLapsGps(lapIds: string[], deps: LapGpsCheckDeps): Pro
   const cached = await deps.load(unique);
   const misses = unique.filter((id) => !cached.has(id));
   for (const id of unique) if (cached.has(id)) result.set(id, cached.get(id)!);
-  const computed = await Promise.all(misses.map(async (id) => [id, await deps.compute(id)] as const));
+  // Avoid launching hundreds of Storage downloads before the daily budget can be recorded.
+  const computed: Array<readonly [string, LapGpsCheck | null]> = [];
+  for (let index = 0; index < misses.length; index += 4) {
+    computed.push(...await Promise.all(misses.slice(index, index + 4).map(async (id) => [id, await deps.compute(id)] as const)));
+  }
   const toSave: Array<{ lapId: string } & LapGpsCheck> = [];
   for (const [id, check] of computed) {
     result.set(id, check);

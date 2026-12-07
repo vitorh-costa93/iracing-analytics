@@ -3,12 +3,11 @@ import { analyticsWarmPlan } from "@/lib/analytics-warm-plan";
 
 // Never use a request Host/Origin to send the server secret.
 const ORIGIN = "https://iracing-analytics.vercel.app";
-const ALLOWED = /^\/api\/(?:dashboard\/(?:overview|report)|telemetry\/(?:active-week|plan|race-debrief|race-field|car-comparison|reference)|setup\/(?:inventory|library))(?:\?|$)/;
+const ALLOWED = /^\/api\/(?:dashboard\/(?:overview|report)|telemetry\/(?:active-week|plan|race-debrief|race-field|reference)|setup\/(?:inventory|library))(?:\?|$)/;
 export const ANALYTICS_SEEDS = [
   "/api/dashboard/overview", "/api/telemetry/active-week", "/api/telemetry/plan",
   "/api/telemetry/race-debrief",
   ...["week", "season"].flatMap(scope => ["formula", "gt3", "imsa"].map(segment => `/api/dashboard/report?scope=${scope}&segment=${segment}`)),
-  ...["gt3", "gtp"].map(category => `/api/telemetry/car-comparison?category=${category}`),
 ];
 
 /** Dispatch into its own 300s function; ingest itself has only a 30s lifetime. */
@@ -32,26 +31,15 @@ export async function warmAnalytics() {
   const { data: rows, error: readError } = await supabaseAdmin.from("analytics_response_cache")
     .select("route,generated_at,refresh_after").order("generated_at", { ascending: false }).limit(512);
   if (readError) return;
-  const routes = analyticsWarmPlan(rows ?? []).filter(route => ALLOWED.test(route));
+  // Comparações podem ler centenas de voltas históricas; só carregá-las sob demanda.
+  const routes = analyticsWarmPlan((rows ?? []).filter(row => ALLOWED.test(row.route)));
   const deadline = Date.now() + 220_000;
   for (let index = 0; index < 8 && index < routes.length && Date.now() < deadline; index += 2) {
     await Promise.allSettled(routes.slice(index, index + 2).map(async route => {
       const response = await fetch(ORIGIN + route, {
         headers: { "x-analytics-warm": secret }, cache: "no-store", signal: AbortSignal.timeout(Math.min(50_000, deadline - Date.now())),
       });
-      const body = await response.text();
-      // Keep already pending routes ahead of optional comparison discovery.
-      if (routes.length < 8 && route.startsWith("/api/telemetry/car-comparison?") && !route.includes("trackId=")) {
-        try {
-          const payload = JSON.parse(body);
-          const trackId = payload.tracks?.[0]?.trackId;
-          const category = new URL(route, ORIGIN).searchParams.get("category");
-          if (payload.status === "ok" && Number.isSafeInteger(trackId) && category) {
-            const child = `/api/telemetry/car-comparison?category=${category}&compact=1&season=${encodeURIComponent(payload.selectedSeasonId ?? "all")}&trackId=${trackId}`;
-            if (!routes.includes(child)) routes.splice(index + 2, 0, child);
-          }
-        } catch { /* Invalid responses never expand the queue. */ }
-      }
+      await response.arrayBuffer();
       if (!response.ok) console.warn("analytics warm failed", response.status);
     }));
   }

@@ -1,5 +1,9 @@
 # Continuidade — iracing-analytics
 
+## Leitura de telemetria Suzuka — 07/12/2026
+- Referência Mercedes/Suzuka acessível; volta selecionada com telemetria registrada recebeu 429 após orçamento diário de Storage excedido. Logs mostram tentativas concentradas na comparação de carros.
+- Retirada comparação do pré-aquecimento, limitada concorrência de verificações GPS e corrigida mensagem da Semana Ativa. Orçamento permanece intacto; a leitura bloqueada deve ser verificada após a virada UTC.
+
 ## Assistente e mapa local — 07/12/2026
 - Corrigida a continuação de ferramentas do assistente usando `previous_response_id`; mapa local inicia em escala 1 para não cortar o traçado selecionado.
 - Arquivos: `app/api/setup/assistant/route.ts`, `components/telemetry/LapMap.tsx`. Testes: 557 passaram, um ignorado; build aprovado. Validar o fluxo com imagem e ferramentas e o enquadramento em produção.

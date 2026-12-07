@@ -4,6 +4,15 @@ import { checkLapsGps, type LapGpsCheck } from "./lap-gps-check-cache";
 const check = (coveragePct: number, gpsDistanceMeters = 4000): LapGpsCheck => ({ coveragePct, gpsDistanceMeters });
 
 describe("checkLapsGps", () => {
+  it("limits concurrent uncached telemetry reads", async () => {
+    let active = 0, peak = 0;
+    await checkLapsGps(Array.from({ length: 13 }, (_, i) => String(i)), {
+      load: async () => new Map(),
+      compute: async () => { active++; peak = Math.max(peak, active); await new Promise(resolve => setTimeout(resolve, 1)); active--; return check(90); },
+      save: async () => {},
+    });
+    expect(peak).toBeLessThanOrEqual(4);
+  });
   it("only computes (downloads) laps missing from the cache, and saves them", async () => {
     const compute = vi.fn(async (id: string) => (id === "b" ? check(92) : check(40)));
     const save = vi.fn(async () => {});

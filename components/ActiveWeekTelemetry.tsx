@@ -218,7 +218,12 @@ export default function ActiveWeekTelemetry({
     fetch(selected.bestLap.telemetryUrl)
       .then(async (response) => {
         const text = await response.text();
-        if (!response.ok) throw new Error("A telemetria dessa volta ainda não foi trazida para o app. Use \"Atualizar dados\" no cabeçalho para buscá-la e depois toque em Tentar novamente.");
+        if (!response.ok) {
+          let code: string | undefined;
+          try { code = JSON.parse(text).code; } catch { /* Resposta inesperada: usar mensagem genérica. */ }
+          if (code === "storage_budget_or_unavailable") throw new Error("A telemetria está temporariamente indisponível para leitura. O limite diário de downloads pode ter sido atingido; os arquivos enviados não precisam ser reenviados. Tente novamente após a virada do dia em UTC (21h em Brasília).");
+          throw new Error("Não foi possível carregar a telemetria desta volta agora. Tente novamente mais tarde.");
+        }
         if (active) { setTrace(parseTelemetryCsv(text)); setTraceCsv(text); }
       })
       .catch((reason) => active && setError(reason instanceof Error ? reason.message : String(reason)))
