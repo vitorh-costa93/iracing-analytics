@@ -1,6 +1,6 @@
 import { AgentValidationError } from './agent-result';
 import { agentHash } from './agent-telemetry';
-import { getActiveSeason } from './season-calendar';
+import { getTelemetrySeason } from './season-calendar';
 import { DecodedSetupRow, SetupParameters, setupIdentityHash, setupParamsToRows } from './setup-params';
 
 /** Request cap for `kind: "ibt_setup"` (agent/README.md). A real CarSetup is a few KiB. */
@@ -54,7 +54,7 @@ export function parseAgentIbtSetup(payload: unknown, customerId: number): AgentI
  const s = object(body.setup);
  if (s.customerId !== customerId) invalid();
  const recordedAt = instant(s.recordedAt);
- const season = getActiveSeason(recordedAt); if (!season) invalid();
+ const season = getTelemetrySeason(recordedAt); if (!season) invalid();
  const rows = setupParamsToRows(parameters(s.parameters));
  return {
   nativeCarId: nativeId(s.nativeCarId), nativeTrackId: nativeId(s.nativeTrackId),

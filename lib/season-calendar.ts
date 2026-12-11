@@ -28,6 +28,8 @@ export const SEASON_CALENDAR: SeasonCalendarEntry[] = [
   // Source: iRacing 2026 Season 4 schedule, supplied by the driver on 14/09/2026.
   // 15/09 00:00 UTC is 14/09 21:00 America/Sao_Paulo.
   { id: "35", name: "2026 Season 4", start: "2026-09-15T00:00:00.000Z" },
+  // Official iRacing 2027 Season 1 release notes; id confirmed in v_season_calendar.
+  { id: "36", name: "2027 Season 1", start: "2026-12-15T00:00:00.000Z" },
 ];
 
 const S4_WEEKLY_CONTEXTS: ScheduledWeekContext[][] = [
@@ -101,6 +103,17 @@ export function getActiveSeason(at: Date = new Date()): SeasonCalendarEntry | nu
       const start = new Date(season.start).getTime();
       return timestamp >= start && timestamp < start + 84 * 86_400_000;
     }) ?? null;
+}
+
+/** Associate transition-week telemetry with the preceding season without declaring a regular week. */
+export function getTelemetrySeason(at: Date): SeasonCalendarEntry | null {
+  const active = getActiveSeason(at);
+  if (active) return active;
+  const timestamp = at.getTime();
+  return [...SEASON_CALENDAR].sort((a, b) => Date.parse(b.start) - Date.parse(a.start)).find((season) => {
+    const end = Date.parse(season.start) + 84 * 86_400_000;
+    return timestamp >= end && timestamp < end + 7 * 86_400_000;
+  }) ?? null;
 }
 
 export function getSeasonWeek(at: Date, season: SeasonCalendarEntry): number | null {

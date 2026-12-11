@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { getActiveSeason, getScheduledWeekContexts, getSeasonWeek } from "@/lib/season-calendar";
+import { getActiveSeason, getScheduledWeekContexts, getSeasonWeek, getTelemetrySeason } from "@/lib/season-calendar";
 
 describe("2026 Season 4 calendar", () => {
+  it("accepts transition-week telemetry under the preceding season without a regular week", () => {
+    const date = new Date("2026-12-11T12:00:00Z");
+    expect(getActiveSeason(date)).toBeNull();
+    const season = getTelemetrySeason(date);
+    expect(season?.id).toBe("35");
+    expect(getSeasonWeek(date, season!)).toBeNull();
+    expect(getTelemetrySeason(new Date("2026-12-15T00:00:00Z"))?.id).toBe("36");
+  });
   it("switches to S4 at Monday 21:00 in Brasilia (Tuesday 00:00 UTC)", () => {
     // The between-season week has no regular 12-week season assigned to it.
     expect(getActiveSeason(new Date("2026-09-14T23:59:59.999Z"))).toBeNull();

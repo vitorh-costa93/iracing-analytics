@@ -7,6 +7,7 @@ function fixture(){
 }
 describe('native telemetry boundary',()=>{
  it('accepts bounded full lap and official season boundary',()=>{const t=parseAgentTelemetry(fixture(),42);expect(t.sessionType).toBe(3);expect(t.season.id).toBe('35');expect(t.key).toHaveLength(64);});
+ it('accepts transition-week practice laps without changing their session type',()=>{const f=fixture();f.metadata.sessionType='Practice';f.metadata.startedAt='2026-12-11T12:00:00Z';f.metadata.endedAt='2026-12-11T12:01:40Z';const t=parseAgentTelemetry(f,42);expect(t.season.id).toBe('35');expect(t.sessionType).toBe(1);});
  it('rejects identity substitution',()=>expect(()=>parseAgentTelemetry(fixture(),43)).toThrow());
  it('rejects gzip bomb before parsing',()=>{const f=fixture();f.lap.csvGzipBase64=gzipSync(Buffer.alloc(2097153)).toString('base64');expect(()=>parseAgentTelemetry(f,42)).toThrow();});
  it('rejects inconsistent elapsed time',()=>{const f=fixture();f.lap.time=200;expect(()=>parseAgentTelemetry(f,42)).toThrow();});

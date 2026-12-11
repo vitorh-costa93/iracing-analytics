@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { parseTelemetryCsv } from './telemetry-trace';
 import { AgentValidationError } from './agent-result';
-import { getActiveSeason } from './season-calendar';
+import { getTelemetrySeason } from './season-calendar';
 
 function invalid(): never { throw new AgentValidationError(); }
 function object(value: unknown): Record<string, unknown> { if (!value || typeof value !== 'object' || Array.isArray(value)) invalid(); return value as Record<string, unknown>; }
@@ -41,7 +41,7 @@ export function parseAgentTelemetry(payload: unknown, customerId: number) {
  const nativeCarId=m.nativeCarId===undefined?null:integer(m.nativeCarId,1,2147483647);
  const nativeTrackId=m.nativeTrackId===undefined?null:integer(m.nativeTrackId,1,2147483647);
  const {gzip,csv}=parseLapCsv(lap.csvGzipBase64);
- const season=getActiveSeason(new Date(startedAt)); if(!season) invalid();
+ const season=getTelemetrySeason(new Date(startedAt)); if(!season) invalid();
  if(lap.overtake!==undefined&&typeof lap.overtake!=='boolean')invalid();
  return {sub,session,number,time,kind,startedAt,endedAt,incidents,clean:lap.clean,overtake:lap.overtake===true,fuelLevel,fuelUsed,trackLength,carName,trackName,trackConfig,nativeCarId,nativeTrackId,season,gzip,
    key:agentHash(`${sub}:${customerId}:${session}:${number}`), sessionType:kind==='Race'?3:kind==='Qualify'?2:1};
