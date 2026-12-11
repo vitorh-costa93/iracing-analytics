@@ -805,9 +805,10 @@ function traceGpsDistanceMeters(points: TracePoint[]) {
   return total;
 }
 
-async function downloadTrace(lapId: string, trackId: number, telemetryPath: string | null): Promise<TracePoint[] | null> {
+async function downloadTrace(lapId: string, trackId: number, telemetryPath: string | null, budget: { blocked: boolean }): Promise<TracePoint[] | null> {
   if (telemetryPath) {
-    const text = await readTelemetryText(telemetryPath);
+    if (budget.blocked) return null;
+    const text = await readTelemetryText(telemetryPath, "telemetry", undefined, () => { budget.blocked = true; });
     if (text) {
       const points = parseLapCsv(text);
       if (points.length > 20) return points;
@@ -870,7 +871,7 @@ async function fetchAllDriverLaps(driverId: string) {
  * every season, for "todas as temporadas"). BoP changes between seasons (see buildComparison's own
  * comment), so the default is still the single most recent season with data for this category, not
  * all-time -- just computed globally instead of per-track now. */
-async function listSeasonsAndTracks(driverId: string, category: Category, seasonParam: string | null) {
+async function listSeasonsAndTracks(driverId: string, category: Category, seasonParam: string | null, budget: { blocked: boolean }) {
   const rows = await fetchAllDriverLaps(driverId);
   const roughlyValid = rows.filter(isValidLap);
   const allCarIds = [...new Set(roughlyValid.map((lap) => lap.car_id as number))];
@@ -963,7 +964,7 @@ async function listSeasonsAndTracks(driverId: string, category: Category, season
     save: saveLapGpsChecks,
     compute: async (lapId) => {
       const lap = lapById.get(lapId)!;
-      const trace = await downloadTrace(lap.id, lap.track_id as number, lap.telemetry_path);
+      const trace = await downloadTrace(lap.id, lap.track_id as number, lap.telemetry_path, budget);
       return trace ? { coveragePct: traceCoveragePct(trace), gpsDistanceMeters: traceGpsDistanceMeters(trace) } : null;
     },
   });
@@ -1021,7 +1022,7 @@ function weekNumberOf(lap: LapRow, seasonStartMs: number): number | null {
   return Math.floor((startedAt - seasonStartMs) / WEEK_MS) + 1;
 }
 
-async function buildComparison(driverId: string, trackId: number, category: Category, seasonParam: string | null, weekParam: string | null, compact = false) {
+async function buildComparison(driverId: string, trackId: number, category: Category, seasonParam: string | null, weekParam: string | null, compact: boolean, budget: { blocked: boolean }) {
   // Same silent-truncation bug fetchAllDriverLaps's own comment already documents (a plain
   // unranged .select() here caps at Supabase's own 1000-row default) -- this query was never given
   // the same .range() pagination when it was written, so a track with 1000+ total laps across every
@@ -1166,7 +1167,7 @@ async function buildComparison(driverId: string, trackId: number, category: Cate
     // TELEMETRY_SAMPLE_LAPS specifically to have a real shot at finding ONE genuine full lap even
     // when the fastest-by-recorded-time candidates are all broken.
     const candidateLaps = laps.slice(0, CANDIDATE_POOL_LAPS);
-    const candidateTraces = await Promise.all(candidateLaps.map((lap) => downloadTrace(lap.id, trackId, lap.telemetry_path)));
+    const candidateTraces = await Promise.all(candidateLaps.map((lap) => downloadTrace(lap.id, trackId, lap.telemetry_path, budget)));
     const withCoverage = candidateLaps
       .map((lap, index) => ({ lap, trace: candidateTraces[index] }))
       .filter((item): item is { lap: LapRow; trace: TracePoint[] } => !!item.trace);
@@ -1249,7 +1250,7 @@ async function buildComparison(driverId: string, trackId: number, category: Cate
   const perCar = perCarOrNull.filter((car): car is NonNullable<typeof car> => car !== null);
   if (perCar.length < 2) {
     return {
-      status: "ok", track: null, cars: [], seasons, selectedSeasonId,
+      status: "ok", track: null, cars: [], seasons, selectedSeasonId, weeks,
       message: `Não encontrei voltas com telemetria completa e confiável de pelo menos 2 carros de ${CATEGORY_LABEL[category]} nessa pista. Os tempos registrados aqui parecem vir de voltas parciais/quebradas, não de voltas completas. Provavelmente precisa ressincronizar essas sessões.`,
     };
   }
@@ -1382,18 +1383,25 @@ async function handleGet(request: Request) {
     const seasonParam = params.get("season"); // null = auto (latest season); "all" = no season filter; otherwise a specific season_id
     const weekParam = params.get("week"); // null/"all" = every week in the selected season; otherwise a specific week number
 
+    const budget = { blocked: false };
+    const partial = (result: object) => NextResponse.json({
+      ...result, status: "partial",
+      message: "Limite diário de leitura de telemetria atingido. Algumas pistas ou carros podem faltar. Tente novamente após as 21h (Brasília).",
+    }, { headers: { "Cache-Control": "no-store" } });
     const trackIdParam = params.get("trackId");
     if (!trackIdParam) {
-      const result = await listSeasonsAndTracks(driver.id, categoryParam, seasonParam);
+      const result = await listSeasonsAndTracks(driver.id, categoryParam, seasonParam, budget);
+      if (budget.blocked) return partial(result);
       return cachedJson({ status: "ok", ...result }, { sMaxAge: 300, swr: 3600, tags: [CACHE_TAGS.laps] });
     }
     const trackId = Number(trackIdParam);
     if (!Number.isFinite(trackId)) return NextResponse.json({ status: "error", message: "trackId inválido" }, { status: 400 });
-    const result = await buildComparison(driver.id, trackId, categoryParam, seasonParam, weekParam, params.get("compact") === "1");
+    const result = await buildComparison(driver.id, trackId, categoryParam, seasonParam, weekParam, params.get("compact") === "1", budget);
+    if (budget.blocked) return partial(result);
     return cachedJson(result, { sMaxAge: 300, swr: 3600, tags: [CACHE_TAGS.laps] });
   } catch (error) {
     return NextResponse.json({ status: "error", message: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 }
 
-export const GET = withDurableCache(handleGet, { version: "comparison-v1", tags: [CACHE_TAGS.laps, CACHE_TAGS.results], ttlSeconds: 300 });
+export const GET = withDurableCache(handleGet, { version: "comparison-v2", tags: [CACHE_TAGS.laps, CACHE_TAGS.results], ttlSeconds: 300 });

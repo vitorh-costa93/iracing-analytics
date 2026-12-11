@@ -35,10 +35,11 @@ const isGzip = (bytes: Buffer) => bytes.length > 2 && bytes[0] === 0x1f && bytes
 
 // Raw stored bytes (possibly gzip), budget-enforced. Returns null when the budget is exhausted or the
 // object can't be fetched -- callers already treat a missing trace as "not available".
-export async function downloadTelemetryBytes(path: string, bucket = "telemetry"): Promise<Buffer | null> {
+export async function downloadTelemetryBytes(path: string, bucket = "telemetry", onBlocked?: () => void): Promise<Buffer | null> {
   let used: number;
   try { used = await downloadedToday(); } catch (error) { console.error("telemetry budget check failed:", error); return null; }
   if (used >= TELEMETRY_DAILY_DOWNLOAD_BUDGET_BYTES) {
+    onBlocked?.();
     await record(0, true);
     console.warn(`telemetry download refused: daily budget reached (${used} bytes)`);
     return null;
@@ -52,11 +53,11 @@ export async function downloadTelemetryBytes(path: string, bucket = "telemetry")
 
 // CSV text for a stored lap, transparently gunzipping .csv.gz objects. Before this, most routes read
 // file.text() directly, which turned every compressed lap into binary garbage.
-export async function readTelemetryText(path: string, bucket = "telemetry", version?: string): Promise<string | null> {
+export async function readTelemetryText(path: string, bucket = "telemetry", version?: string, onBlocked?: () => void): Promise<string | null> {
   const key = `${bucket}/${path}${version ? `?version=${version}` : ''}`;
   const hit = textCache.get(key);
   if (hit !== undefined) { remember(key, hit); return hit; }
-  const bytes = await downloadTelemetryBytes(path, bucket);
+  const bytes = await downloadTelemetryBytes(path, bucket, onBlocked);
   if (!bytes) return null;
   let text: string;
   try { text = (isGzip(bytes) ? gunzipSync(bytes) : bytes).toString("utf8"); } catch { return null; }

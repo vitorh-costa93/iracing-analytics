@@ -1,0 +1,7 @@
+[
+  "/api/dashboard/overview",
+  "/api/telemetry/active-week",
+  "/api/telemetry/plan",
+  "/api/setup/inventory",
+  "/api/setup/library"
+]

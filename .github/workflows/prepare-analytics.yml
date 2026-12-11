@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: '24'
       # Fixed origin in the script; no credentials, packages, extra cron or paid service.
-      - name: Prepare actual selector options within response and time budgets
-        run: node scripts/warm-analytics.mjs --limit 512
+      - name: Prepare metadata without downloading telemetry
+        run: node scripts/warm-analytics.mjs
       - name: Verify prepared responses against the three-second target
-        run: node scripts/warm-analytics.mjs --verify --limit 512
+        run: node scripts/warm-analytics.mjs --verify

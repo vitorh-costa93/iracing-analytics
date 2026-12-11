@@ -1,14 +1,10 @@
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import allowedRoutes from "./analytics-warm-routes.json";
 import { analyticsWarmPlan } from "@/lib/analytics-warm-plan";
 
 // Never use a request Host/Origin to send the server secret.
 const ORIGIN = "https://iracing-analytics.vercel.app";
-const ALLOWED = /^\/api\/(?:dashboard\/(?:overview|report)|telemetry\/(?:active-week|plan|race-debrief|race-field|reference)|setup\/(?:inventory|library))(?:\?|$)/;
-export const ANALYTICS_SEEDS = [
-  "/api/dashboard/overview", "/api/telemetry/active-week", "/api/telemetry/plan",
-  "/api/telemetry/race-debrief",
-  ...["week", "season"].flatMap(scope => ["formula", "gt3", "imsa"].map(segment => `/api/dashboard/report?scope=${scope}&segment=${segment}`)),
-];
+
 
 /** Dispatch into its own 300s function; ingest itself has only a 30s lifetime. */
 export async function scheduleAnalyticsWarm() {
@@ -31,8 +27,8 @@ export async function warmAnalytics() {
   const { data: rows, error: readError } = await supabaseAdmin.from("analytics_response_cache")
     .select("route,generated_at,refresh_after").order("generated_at", { ascending: false }).limit(512);
   if (readError) return;
-  // Comparações podem ler centenas de voltas históricas; só carregá-las sob demanda.
-  const routes = analyticsWarmPlan((rows ?? []).filter(row => ALLOWED.test(row.route)));
+  // Mesma lista de metadados usada na publicação.
+  const routes = analyticsWarmPlan((rows ?? []).filter(row => allowedRoutes.includes(row.route)));
   const deadline = Date.now() + 220_000;
   for (let index = 0; index < 8 && index < routes.length && Date.now() < deadline; index += 2) {
     await Promise.allSettled(routes.slice(index, index + 2).map(async route => {

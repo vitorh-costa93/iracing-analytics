@@ -61,7 +61,9 @@ describe("telemetry-storage", () => {
   it("refuses to download once the daily budget is reached", async () => {
     state.usedToday = mod.TELEMETRY_DAILY_DOWNLOAD_BUDGET_BYTES;
     state.objects.set("laps/1/c.csv", Buffer.from("x"));
-    expect(await mod.readTelemetryText("laps/1/c.csv")).toBeNull();
+    const blocked = vi.fn();
+    expect(await mod.readTelemetryText("laps/1/c.csv", "telemetry", undefined, blocked)).toBeNull();
+    expect(blocked).toHaveBeenCalledOnce();
     expect(state.downloads).toEqual([]);
     expect(state.recorded).toEqual([{ p_bytes: 0, p_blocked: true }]);
   });

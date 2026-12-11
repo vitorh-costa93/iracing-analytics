@@ -1,5 +1,7 @@
 # Racing Analytics — contexto do projeto
 
+11/12/2026 — A preparação após publicação e após escritas usa a lista compartilhada de cinco rotas de metadados. A varredura de comparações, relatórios e debriefs consumia leituras de telemetria em segundo plano. Comparação sob demanda indica bloqueio diário sem persistir respostas parciais e exibe o filtro mesmo com uma única semana.
+
 Em 11/12/2026, a telemetria e setups IBT da semana 13 passaram a ser associados à temporada anterior para permitir ingestão e comparação; o filtro da Comparação de Carros apresenta a semana 13, e treinos continuam sem contar como corridas. A temporada 2027 S1 começa em 15/12/2026 00:00 UTC, conforme as notas oficiais de lançamento da iRacing (https://support.iracing.com/support/solutions/articles/31000180089-2027-season-1-initial-release-notes-2026-12-08-01-); o ID 36 consta em `v_season_calendar`.
 
 Comparação de carros não é pré-aquecida em segundo plano: sua verificação de voltas históricas pode consumir o orçamento diário do Storage. Verificações GPS limitam leituras simultâneas; na Semana Ativa, falha de leitura não é descrita como upload ausente.

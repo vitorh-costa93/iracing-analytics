@@ -112,7 +112,7 @@ export default function CarCompareView() {
     const request = fetch(`/api/telemetry/car-comparison?category=${cat}${seasonParam !== "auto" ? `&season=${seasonParam}` : ""}`)
       .then((response) => response.json())
       .then((result: ListPayload) => {
-        if (result.status !== "ok") throw new Error(result.message ?? "Erro ao buscar temporadas e pistas");
+        if (result.status !== "ok" && result.status !== "partial") throw new Error(result.message ?? "Erro ao buscar temporadas e pistas");
         setLists((previous) => ({ ...previous, [key]: result, ...(seasonParam === "auto" && result.selectedSeasonId ? { [`${cat}|${result.selectedSeasonId}`]: result } : {}) }));
         return result;
       })
@@ -120,11 +120,6 @@ export default function CarCompareView() {
     inflight.current.set(key, request);
     return request;
   }, []);
-
-  // Pré-busca das duas classes (temporada mais recente) ao montar.
-  useEffect(() => {
-    for (const option of CLASS_OPTIONS) void fetchList(option.value, "auto").catch(() => undefined);
-  }, [fetchList]);
 
   useEffect(() => {
     let active = true;
@@ -172,7 +167,7 @@ export default function CarCompareView() {
       .then((response) => response.json())
       .then((result: ComparisonPayload) => {
         if (!active) return;
-        if (result.status !== "ok") throw new Error(result.message ?? "Erro ao comparar carros");
+        if (result.status !== "ok" && result.status !== "partial") throw new Error(result.message ?? "Erro ao comparar carros");
         setData(result);
       })
       .catch((reason) => active && setError(reason instanceof Error ? reason.message : String(reason)))
@@ -263,7 +258,7 @@ export default function CarCompareView() {
         <SelectPill ariaLabel="Pista" value={trackId !== null ? String(trackId) : ""} disabled={!trackOptions.length}
           options={trackOptions.length ? trackOptions : [{ value: "", label: "Nenhuma pista com 2 carros" }]} onChange={(value) => setTrackId(Number(value))} />
         <SelectPill ariaLabel="Classe" value={category} options={CLASS_OPTIONS} onChange={changeCategory} />
-        {!!data?.weeks && data.weeks.length > 1 && (
+        {!!data?.weeks && data.weeks.length > 0 && (
           <SelectPill ariaLabel="Semana" value={week} onChange={setWeek}
             options={[{ value: "all", label: "Todas as semanas" }, ...data.weeks.map((item) => ({ value: String(item.weekNumber), label: `Semana ${item.weekNumber} · ${item.lapCount} voltas` }))]} />
         )}
@@ -271,7 +266,10 @@ export default function CarCompareView() {
         {cars.length > 0 && <div className="ngr-hint">Só voltas plausíveis (agrupamento por tempo) · {data?.plausibleLapCount ?? 0} voltas · {cars.length} carros</div>}
       </div>
 
-      {!trackOptions.length ? (
+      {(list?.status === "partial" || data?.status === "partial") && (
+        <div className="ngt-state" role="status">{list?.status === "partial" ? list.message : data?.message}</div>
+      )}
+      {!trackOptions.length && list?.status === "partial" ? null : !trackOptions.length ? (
         <StatePanel
           tone="empty"
           title={`Nenhuma pista com dois carros de ${category === "gtp" ? "GTP" : "GT3"}`}
@@ -280,7 +278,7 @@ export default function CarCompareView() {
         />
       ) : loadingData ? (
         <SkeletonPanel cards={3} rows={5} label="Separando as voltas plausíveis de cada carro e conferindo o GPS…" />
-      ) : !cars.length ? (
+      ) : !cars.length && data?.status === "partial" ? null : !cars.length ? (
         <StatePanel
           tone={error ? "error" : "empty"}
           title={error ? "Erro ao comparar carros" : "Sem dados suficientes para essa pista"}

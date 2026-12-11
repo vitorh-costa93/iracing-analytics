@@ -18,56 +18,12 @@ const limit = Math.min(512, Math.max(1, Number(arg("--limit") || 256)));
 const secret = process.env.IMPORT_KEY || process.env.CRON_SECRET;
 const force = process.argv.includes("--refresh");
 if (force && !secret) throw new Error("Warm secret unavailable");
-const queue = [], seen = new Set(), results = []; let capped = false;
-const add = value => {
-  if (!value) return;
-  const url = new URL(value, base);
-  if (url.origin !== base.origin || !/^\/api\/(dashboard\/(overview|report)|telemetry\/(active-week|plan|race-debrief|race-field|car-comparison|reference)|garage61\/laps\/[^/]+\/telemetry|setup\/(inventory|library))$/.test(url.pathname)) return;
-  url.searchParams.sort();
-  const route = url.pathname + url.search;
-  if (!seen.has(route) && seen.size >= limit) { capped = true; return; }
-  if (!seen.has(route)) { seen.add(route); queue.push(route); }
-};
-const comparison = (category, season, trackId, week) => {
-  const p = new URLSearchParams({ category });
-  if (season) p.set("season", season);
-  if (trackId) { p.set("trackId", trackId); p.set("compact", "1"); }
-  if (week) p.set("week", week);
-  return "/api/telemetry/car-comparison?" + p;
-};
-function discover(route, body) {
-  if (verify || !body || body.status !== "ok") return;
-  const url = new URL(route, base), params = url.searchParams;
-  if (url.pathname.endsWith("car-comparison")) {
-    const category = params.get("category"), season = params.get("season");
-    if (!params.has("trackId")) {
-      for (const item of body.seasons ?? []) add(comparison(category, String(item.seasonId)));
-      add(comparison(category, "all"));
-      for (const track of body.tracks ?? []) add(comparison(category, season || body.selectedSeasonId || "all", String(track.trackId)));
-    } else {
-      if (!params.has("week")) for (const item of body.weeks ?? []) add(comparison(category, season, params.get("trackId"), String(item.weekNumber)));
-      for (const car of body.cars ?? []) if (car.fastestLap?.id) add(`/api/garage61/laps/${encodeURIComponent(car.fastestLap.id)}/telemetry`);
-    }
-  }
-  if (url.pathname.endsWith("race-debrief")) {
-    for (const race of body.races ?? []) add("/api/telemetry/race-debrief?raceId=" + encodeURIComponent(race.id));
-    const id = body.debrief?.race?.irstatsRaceId;
-    if (id) add("/api/telemetry/race-field?subsessionId=" + id);
-    for (const category of ["formula_car", "sports_car"]) for (const weeks of [4, 8, 16, 26]) add(`/api/telemetry/race-field?view=rivals&category=${category}&weeks=${weeks}`);
-  }
-  if (url.pathname.endsWith("active-week")) for (const item of body.combinations ?? []) {
-    add(item.bestLap?.telemetryUrl);
-    if (item.car?.id && item.track?.id) add(`/api/telemetry/reference?carId=${item.car.id}&trackId=${item.track.id}`);
-  }
-}
-if (verify) {
-  const previous = JSON.parse(await fs.readFile(manifest, "utf8"));
-  for (const route of previous.discoveredRoutes ?? previous.results.map(row => row.route)) add(route);
-} else {
-  for (const route of ["/api/dashboard/overview", "/api/telemetry/active-week", "/api/telemetry/race-debrief", "/api/telemetry/plan", "/api/setup/inventory", "/api/setup/library"]) add(route);
-  for (const scope of ["week", "season"]) for (const segment of ["formula", "gt3", "imsa"]) add(`/api/dashboard/report?scope=${scope}&segment=${segment}`);
-  for (const category of ["gt3", "gtp"]) add(comparison(category));
-}
+// A small JSON response can require hundreds of Storage reads. Only prepare metadata.
+const allowed = JSON.parse(await fs.readFile(new URL("../lib/analytics-warm-routes.json", import.meta.url), "utf8"));
+const previous = verify ? JSON.parse(await fs.readFile(manifest, "utf8")) : null;
+const routes = previous ? previous.discoveredRoutes ?? previous.results.map(row => row.route) : allowed;
+const seen = new Set(routes.filter(route => allowed.includes(route)));
+const queue = [...seen].slice(0, limit), results = [], capped = seen.size > limit;
 const started = Date.now(); let bytes = 0;
 async function request(route) {
   const start = performance.now();
@@ -80,7 +36,7 @@ async function request(route) {
     if (response.headers.get("x-vercel-cache") !== "HIT") bytes += Buffer.byteLength(text);
     const row = { route, ms: Math.round(performance.now() - start), status: response.status, bytes: Buffer.byteLength(text), cdn: response.headers.get("x-vercel-cache"), cache: response.headers.get("x-analytics-cache") };
     results.push(row);
-    if (response.headers.get("content-type")?.includes("json")) { try { discover(route, JSON.parse(text)); } catch {} }
+
     console.log(JSON.stringify(row));
   } catch { results.push({ route, ms: Math.round(performance.now() - start), status: 0 }); console.log(JSON.stringify({ route, status: 0 })); }
 }
