@@ -2,7 +2,7 @@
 
 ## Telemetria na semana 13 — 11/12/2026
 - Voltas Watkins Glen foram colocadas em quarentena porque `getActiveSeason` exclui a semana de transição. `getTelemetrySeason` associa essa semana à season anterior exclusivamente para ingestão de telemetria e setups; Comparação de Carros expõe semana 13, sem mudar o tipo de sessão. Adicionada season 2027 S1 confirmada na iRacing e no banco.
-- Alterados `lib/season-calendar.ts`, `lib/agent-telemetry.ts`, `lib/agent-ibt-setup.ts`, testes e `PROJECT_CONTEXT.md`. Suíte e build aprovados; após deployment reenviar apenas payloads afetados e validar.
+- Alterados `lib/season-calendar.ts`, `lib/agent-telemetry.ts`, `lib/agent-ibt-setup.ts`, testes e `PROJECT_CONTEXT.md`. Suíte e build aprovados; produção publicada. Os 14 payloads afetados foram reenfileirados e voltas dos quatro carros constam no banco; consulta da comparação ainda bloqueada pelo teto diário de Storage (100 MiB), devendo ser validada após 00:00 UTC.
 
 ## Leitura de telemetria Suzuka — 07/12/2026
 - Referência Mercedes/Suzuka acessível; volta selecionada com telemetria registrada recebeu 429 após orçamento diário de Storage excedido. Logs mostram tentativas concentradas na comparação de carros.
