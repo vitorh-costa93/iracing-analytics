@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchPanel, invalidatePanels, panelRevision, peekPanel, usePanelRevision } from "@/lib/panel-cache";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { Chip, PageTitle, SelectPill } from "@/components/ui";
@@ -29,9 +31,11 @@ function contextLabel(context: SetupContext) {
 }
 
 export default function SetupLabView() {
-  const [contexts, setContexts] = useState<SetupContext[]>([]);
-  const [seasonName, setSeasonName] = useState("");
-  const [contextKey, setContextKey] = useState("");
+  const revision = usePanelRevision();
+  const [initial] = useState(() => peekPanel<{ contexts: SetupContext[]; season?: { name: string } }>("/api/setup/inventory"));
+  const [contexts, setContexts] = useState<SetupContext[]>(initial?.contexts ?? []);
+  const [seasonName, setSeasonName] = useState(initial?.season?.name ?? "");
+  const [contextKey, setContextKey] = useState(initial?.contexts?.[0]?.key ?? "");
   const [activeValue, setActiveValue] = useState("");
   const [conversation, setConversation] = useState<ChatMessage[]>([]);
   const [loadingThread, setLoadingThread] = useState(false);
@@ -45,8 +49,10 @@ export default function SetupLabView() {
   const [comparing, setComparing] = useState(false);
   const [compareResult, setCompareResult] = useState<CompareResult | null>(null);
   const [compareError, setCompareError] = useState<string | null>(null);
-  const [library, setLibrary] = useState<{ total: number; importedAt: string | null; items: LibraryItem[] }>({ total: 0, importedAt: null, items: [] });
-  const [carNames, setCarNames] = useState<Record<string, string>>({});
+  type Library = { total: number; importedAt: string | null; items: LibraryItem[] };
+  const [initialLibrary] = useState(() => peekPanel<Library & { carNames?: Record<string, string> }>("/api/setup/library"));
+  const [library, setLibrary] = useState<Library>(initialLibrary ?? { total: 0, importedAt: null, items: [] });
+  const [carNames, setCarNames] = useState<Record<string, string>>(initialLibrary?.carNames ?? {});
   const [assistantOpen, setAssistantOpen] = useState(false);
   const compareCache = useRef(new Map<string, CompareResult>());
   // Mesmo cuidado da tela antiga: se o piloto trocar de carro/pista no meio do streaming, a resposta
@@ -55,26 +61,34 @@ export default function SetupLabView() {
   useEffect(() => { contextRef.current = contextKey; }, [contextKey]);
 
   const loadInventory = useCallback(() => {
-    fetch("/api/setup/inventory")
+    const version = panelRevision();
+    fetchPanel("/api/setup/inventory")
       .then((response) => response.json())
       .then((data) => {
+        if (version !== panelRevision()) return;
         if (data.status !== "ok") throw new Error(data.message ?? "Erro ao carregar setups");
         const next = (data.contexts ?? []) as SetupContext[];
-        setContexts(next);
+        // Preserve the active chat when revalidation returns identical uploads.
+        setContexts(current => next.map(context => {
+          const previous = current.find(item => item.key === context.key);
+          return previous && JSON.stringify(previous.uploads) === JSON.stringify(context.uploads)
+            ? { ...context, uploads: previous.uploads } : context;
+        }));
         setSeasonName(data.season?.name ?? "");
         setContextKey((current) => (next.some((item) => item.key === current) ? current : next[0]?.key ?? ""));
         setLoadError(null);
       })
-      .catch((error) => setLoadError(error instanceof Error ? error.message : String(error)));
+      .catch((error) => version === panelRevision() && setLoadError(error instanceof Error ? error.message : String(error)));
   }, []);
 
   useEffect(() => {
+    compareCache.current.clear();
     loadInventory();
-    fetch("/api/setup/library")
+    fetchPanel("/api/setup/library")
       .then((response) => response.json())
-      .then((data) => { if (data.status === "ok") { setLibrary({ total: data.total ?? 0, importedAt: data.importedAt ?? null, items: data.items ?? [] }); setCarNames(data.carNames ?? {}); } })
+      .then((data) => { if (revision === panelRevision() && data.status === "ok") { setLibrary({ total: data.total ?? 0, importedAt: data.importedAt ?? null, items: data.items ?? [] }); setCarNames(data.carNames ?? {}); } })
       .catch(() => undefined);
-  }, [loadInventory]);
+  }, [loadInventory, revision]);
 
   const selected = contexts.find((item) => item.key === contextKey) ?? null;
   const uploads = useMemo(() => selected?.uploads ?? [], [selected]);
@@ -197,7 +211,7 @@ export default function SetupLabView() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.message ?? "Erro no envio");
       setNotice(`${setupDisplayName(file.name)} guardado. Ele entra na análise quando o agente registrar os parâmetros de uma sessão com ele.`);
-      loadInventory();
+      invalidatePanels();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error));
     } finally {

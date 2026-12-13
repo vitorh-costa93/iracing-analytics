@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchPanel, usePanelRevision } from "@/lib/panel-cache";
+
 import { signedNumber } from "@/components/overview/format";
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -46,6 +48,7 @@ export default function DebriefsView({ initialScope, initialSegment }: { initial
     router.replace("/debriefs?scope=" + nextScope + (nextSegment === "formula" ? "" : "&segment=" + nextSegment), { scroll: false });
   };
 
+  const revision = usePanelRevision();
   useEffect(() => {
     let dead = false;
     const cacheKey = CACHE_VERSION + scope + "-" + segment;
@@ -59,7 +62,7 @@ export default function DebriefsView({ initialScope, initialSegment }: { initial
       setReport(parsed);
     } catch { setReport(null); }
     const slowTimer = window.setTimeout(() => { if (!dead) setSlow(true); }, 6000);
-    const load = (attempt: number): Promise<DebriefReport> => fetch("/api/dashboard/report?scope=" + scope + "&segment=" + segment, { cache: retry || attempt ? "no-store" : "default" })
+    const load = (attempt: number): Promise<DebriefReport> => fetchPanel("/api/dashboard/report?scope=" + scope + "&segment=" + segment, { cache: retry || attempt ? "no-store" : "default" })
       .then(async (response) => {
         const raw = await response.text();
         let data: unknown;
@@ -84,7 +87,7 @@ export default function DebriefsView({ initialScope, initialSegment }: { initial
       })
       .finally(() => window.clearTimeout(slowTimer));
     return () => { dead = true; window.clearTimeout(slowTimer); };
-  }, [scope, segment, retry]);
+  }, [revision, scope, segment, retry]);
 
   const section = report?.sections.find((item) => item.segment === segment) ?? null;
   const eyebrow = scope === "season"

@@ -158,7 +158,7 @@ async function handlePost(request:NextRequest){
    row.setup_kind=classifyAgainstFixed(setupRows,(fixed??[]).map(r=>r.decoded_params));
    const {error:setupCommitError}=await db.rpc('agent_commit_setup',{p_device:device.id,p_key:key,p_lease:admission.lease,p_row:row});
    if(setupCommitError)throw new Error('commit');
-   await invalidate(T.syncStatus);
+   await invalidate(T.results, T.syncStatus);
    return reply(200,'stored');
   }
   if(referenceCsv!==null){
@@ -172,7 +172,7 @@ async function handlePost(request:NextRequest){
   const {error:commitError}=await db.rpc('agent_commit',{p_device:device.id,p_key:key,p_lease:admission.lease,p_kind:body.kind,p_row:row,p_session:session});
   if(commitError)throw new Error('commit');
   if(body.kind==='result'||body.kind==='ibt_result') await invalidate(T.results, T.laps, T.syncStatus);
-  else await invalidate(T.syncStatus);
+  else await invalidate(T.laps, T.syncStatus);
   return reply(200,'stored');
  }catch(error){if(error instanceof AgentValidationError)return reply(422,'invalid_payload');return reply(503,'temporarily_unavailable',120);}
 }

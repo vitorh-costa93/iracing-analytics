@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchPanel, usePanelRevision } from "@/lib/panel-cache";
+
 import { useEffect, useState, useRef } from "react";
 import { Chip, Panel, SegmentedControl, SelectPill } from "@/components/ui";
 import { formatLapTime } from "@/lib/telemetry-trace";
@@ -23,11 +25,12 @@ const toneOf = (value: number) => (value > 0 ? "gain" : value < 0 ? "loss" : und
 function useFetch<T>(url: string | null) {
   const [state, setState] = useState<{ data: T | Empty | null; error: string | null; loading: boolean }>({ data: null, error: null, loading: !!url });
   const [retry, setRetry] = useState(0);
+  const revision = usePanelRevision();
   useEffect(() => {
     if (!url) return;
     let active = true;
     setState((current) => ({ ...current, error: null, loading: true }));
-    fetch(url)
+    fetchPanel(url)
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok || result.status === "error") throw new Error(result.message ?? "Erro ao carregar o campo");
@@ -35,7 +38,7 @@ function useFetch<T>(url: string | null) {
       })
       .catch((reason) => active && setState({ data: null, error: reason instanceof Error ? reason.message : String(reason), loading: false }));
     return () => { active = false; };
-  }, [url, retry]);
+  }, [revision, url, retry]);
   return { ...state, reload: () => setRetry((count) => count + 1) };
 }
 

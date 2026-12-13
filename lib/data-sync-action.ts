@@ -1,5 +1,7 @@
 "use client";
 
+import { acceptManualStatus, type SyncStatusPayload } from "./use-sync-status";
+
 /** A ação "Atualizar dados" do cabeçalho global: revalida o status das fontes no Supabase
  * (alimentadas pelo RacingAnalyticsAgent) e notifica as telas abertas via DATA_SYNC_DONE_EVENT
  * para recarregarem os painéis sem depender de Garage61/iRStats ou extensão de navegador. */
@@ -23,8 +25,9 @@ export function runDataSync(): Promise<DataSyncDetail> {
       progress("Verificando dados mais recentes no Supabase...");
       const response = await fetch("/api/sync/status", { cache: "no-store" });
       if (!response.ok) throw new Error("Não foi possível consultar o status das fontes no servidor.");
-      const payload = (await response.json()) as { status?: string; message?: string };
+      const payload = (await response.json()) as SyncStatusPayload & { message?: string };
       if (payload.status !== "ok") throw new Error(payload.message ?? "Erro ao verificar fontes no servidor.");
+      acceptManualStatus(payload);
       result = {
         ok: true,
         message: "Painel atualizado com os dados do Supabase. Novas corridas, setups e telemetrias sobem automaticamente pelo RacingAnalyticsAgent.",

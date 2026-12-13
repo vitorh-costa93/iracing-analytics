@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchPanel, usePanelRevision } from "@/lib/panel-cache";
+
 import { useEffect, useState } from "react";
 import { Chip, Panel, SelectPill, SkeletonPanel, StatePanel } from "@/components/ui";
 import { formatLapTime } from "@/lib/telemetry-trace";
@@ -92,11 +94,12 @@ export default function RaceDebriefView({ onOpenReference }: { onOpenReference?:
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
 
+  const revision = usePanelRevision();
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
-    fetch(`/api/telemetry/race-debrief${raceId ? `?raceId=${encodeURIComponent(raceId)}` : ""}`)
+    fetchPanel(`/api/telemetry/race-debrief${raceId ? `?raceId=${encodeURIComponent(raceId)}` : ""}`)
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok || result.status !== "ok") throw new Error(result.message ?? "Erro ao montar o debrief");
@@ -104,13 +107,11 @@ export default function RaceDebriefView({ onOpenReference }: { onOpenReference?:
         setRaces(result.races ?? []);
         setDebrief(result.debrief ?? null);
         setMessage(result.message ?? null);
-        if (!raceId && result.selectedId) setRaceId(result.selectedId);
       })
       .catch((reason) => active && setError(reason instanceof Error ? reason.message : String(reason)))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
-    // raceId muda também quando o servidor escolhe a corrida padrão; o fetch repetido cai no cache.
-  }, [raceId, retry]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [revision, raceId, retry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading && !debrief) return <SkeletonPanel cards={3} rows={4} label="Montando o debrief da corrida: resultado, voltas e telemetria armazenada…" />;
   if (error && !debrief) return <StatePanel tone="error" title="Erro ao montar o debrief" description={error} onRetry={() => setRetry((count) => count + 1)} />;

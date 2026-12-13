@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchPanel, usePanelRevision } from "@/lib/panel-cache";
+
 import { useEffect, useMemo, useState } from "react";
 import { Chip, Panel, SelectPill } from "@/components/ui";
 import { formatLap, formatSeconds, type GapPoint, type IdealLap, type PlanExercise, type Recommendation } from "@/lib/telemetry-plan";
@@ -47,9 +49,11 @@ export default function TrainingPlan() {
   const [contextKey, setContextKey] = useState<string | null>(null);
   const [targetKind, setTargetKind] = useState<string | null>(null);
 
+  const revision = usePanelRevision();
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/telemetry/plan")
+    setError(null);
+    fetchPanel("/api/telemetry/plan")
       .then(async (response) => {
         const body = (await response.json()) as PlanPayload;
         if (!response.ok || body.status !== "ok") throw new Error(body.message ?? "Não foi possível montar o plano agora.");
@@ -58,7 +62,7 @@ export default function TrainingPlan() {
       .then((body) => { if (!cancelled) setData(body); })
       .catch((reason: unknown) => { if (!cancelled) setError(reason instanceof Error ? reason.message : "Não foi possível montar o plano agora."); });
     return () => { cancelled = true; };
-  }, []);
+  }, [revision]);
 
   const contexts = useMemo(() => data?.ideal?.contexts ?? [], [data]);
   const selected = contexts.find((context) => context.key === (contextKey ?? data?.ideal?.primaryKey)) ?? contexts[0] ?? null;

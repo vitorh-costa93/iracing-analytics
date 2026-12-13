@@ -7,7 +7,7 @@ import { Activity, LayoutDashboard, Search, SlidersHorizontal } from "lucide-rea
 import CommandPalette from "@/components/CommandPalette";
 import { DATA_SYNC_DONE_EVENT, DATA_SYNC_PROGRESS_EVENT, runDataSync, type DataSyncDetail } from "@/lib/data-sync-action";
 import { initials, relativeAge } from "@/lib/freshness";
-import { refreshSyncStatus, useSyncStatus } from "@/lib/use-sync-status";
+import { useSyncStatus } from "@/lib/use-sync-status";
 
 /** Cabeçalho fixo do Night Grid (docs/redesign-mockup/B.dc.html): marca, navegação principal,
  * frescura das fontes (a mesma /api/sync/status do DataFreshness, uma requisição por página),
@@ -54,7 +54,6 @@ export default function AppHeader() {
     function onDone(event: Event) {
       setSyncing(false);
       setToast((event as CustomEvent<DataSyncDetail>).detail);
-      refreshSyncStatus();
     }
     window.addEventListener(DATA_SYNC_PROGRESS_EVENT, onProgress);
     window.addEventListener(DATA_SYNC_DONE_EVENT, onDone);
@@ -63,6 +62,12 @@ export default function AppHeader() {
       window.removeEventListener(DATA_SYNC_DONE_EVENT, onDone);
     };
   }, []);
+
+  useEffect(() => {
+    if (!toast || syncing || !toast.ok) return;
+    const timeout = window.setTimeout(() => setToast(null), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [toast, syncing]);
 
   const sources = status?.sources;
   const resultsAt = sources?.results?.lastImportAt ?? sources?.irstats.lastImportAt ?? null;

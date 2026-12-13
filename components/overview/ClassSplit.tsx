@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchPanel, usePanelRevision } from "@/lib/panel-cache";
+
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Panel } from "@/components/ui";
@@ -17,16 +19,17 @@ const tone = (value: number | null) => (value === null ? undefined : value > 0 ?
 
 export default function ClassSplit() {
   const [sections, setSections] = useState<Record<string, DebriefSection | null>>({});
+  const revision = usePanelRevision();
   useEffect(() => {
     let dead = false;
     for (const item of CLASSES) {
-      fetch("/api/dashboard/report?scope=season&segment=" + item.segment)
+      fetchPanel("/api/dashboard/report?scope=season&segment=" + item.segment)
         .then((response) => (response.ok ? (response.json() as Promise<DebriefReport>) : null))
         .then((report) => { if (!dead) setSections((current) => ({ ...current, [item.segment]: report?.sections[0] ?? null })); })
         .catch(() => { if (!dead) setSections((current) => ({ ...current, [item.segment]: null })); });
     }
     return () => { dead = true; };
-  }, []);
+  }, [revision]);
   const loaded = CLASSES.filter((item) => sections[item.segment]?.field?.now.races);
   if (!loaded.length) return null;
   const label = sections[loaded[0].segment]?.field?.referenceLabel ?? "season anterior";
