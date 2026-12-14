@@ -1,3 +1,4 @@
+import { telemetryWindow } from "@/lib/telemetry-season";
 import { NextResponse } from "next/server";
 import { withDurableCache } from "@/lib/durable-cache";
 import { supabaseAdmin } from "@/lib/supabase-admin";
@@ -127,24 +128,13 @@ async function handleGet() {
     // Do not derive the active week from the most recent race: on a new Monday at 21:00 BRT
     // that race still belongs to the previous season, while a fresh practice lap already belongs
     // to the new one. The official calendar changes the workspace exactly at the iRacing reset.
-    const now = Date.now();
-    const calendarRow = ((calendarRows ?? []) as { season_id: string | number; season_name: string; season_start: string }[])
-      .sort((left, right) => new Date(right.season_start).getTime() - new Date(left.season_start).getTime())
-      .find((row) => {
-        const start = new Date(row.season_start).getTime();
-        return now >= start && now < start + 84 * 86_400_000;
-      });
-    if (!calendarRow) return cachedJson({ status: "ok", week: null, combinations: [] }, { sMaxAge: 60, tags: [CACHE_TAGS.laps] });
-
-    const weekNumber = Math.floor((now - new Date(calendarRow.season_start).getTime()) / (7 * 86_400_000)) + 1;
-    const weekStart = new Date(new Date(calendarRow.season_start).getTime() + (weekNumber - 1) * 7 * 86_400_000);
-    const weekEnd = new Date(weekStart.getTime() + 7 * 86_400_000);
+    const active = telemetryWindow(calendarRows ?? []);
+    if (!active) return cachedJson({ status: "ok", week: null, combinations: [] }, { sMaxAge: 60, tags: [CACHE_TAGS.laps] });
+    const weekStart = new Date(active.start);
+    const weekEnd = new Date(active.end);
     const week: WeekRow = {
-      season_id: String(calendarRow.season_id),
-      season_name: calendarRow.season_name,
-      week_number: weekNumber,
-      week_start: weekStart.toISOString(),
-      week_end: weekEnd.toISOString(),
+      season_id: active.id, season_name: active.name, week_number: active.week,
+      week_start: weekStart.toISOString(), week_end: weekEnd.toISOString(),
     };
 
     // The active telemetry workspace must remain useful before the first race: practice is
@@ -272,6 +262,7 @@ async function handleGet() {
     combinations.sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
     return cachedJson({
       status: "ok",
+      cacheValidUntil: week.week_end,
       week: { seasonId: week.season_id, seasonName: week.season_name, number: week.week_number, start: week.week_start, end: week.week_end },
       combinations,
     }, { sMaxAge: 120, tags: [CACHE_TAGS.laps, CACHE_TAGS.results] });
@@ -283,6 +274,6 @@ async function handleGet() {
   }
 }
 
-export const GET = withDurableCache(handleGet, { version: "active-week-v2", tags: [CACHE_TAGS.results, CACHE_TAGS.laps], ttlSeconds: 120,
+export const GET = withDurableCache(handleGet, { version: "active-week-v3", tags: [CACHE_TAGS.results, CACHE_TAGS.laps], ttlSeconds: 120,
   validUntil: payload => { const end = (payload as { week?: { end?: string } }).week?.end; return end ? Date.parse(end) : null; },
 });

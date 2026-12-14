@@ -200,9 +200,10 @@ export default function ActiveWeekTelemetry({
     }
   }, [embedded, autoPickedFromLastRace, ranked, lastRace]);
 
+  const testWeek = data?.week?.number === 13;
   const badgeContexts = useMemo(
-    () => (embedded ? ranked.filter((item) => badgeOfCombination(item) === activeBadge) : ranked),
-    [embedded, ranked, activeBadge]
+    () => (embedded && !testWeek ? ranked.filter((item) => badgeOfCombination(item) === activeBadge) : ranked),
+    [embedded, ranked, activeBadge, testWeek]
   );
 
   const selected = useMemo(() => {
@@ -390,7 +391,9 @@ export default function ActiveWeekTelemetry({
     <div className={embedded ? "ngt-screen ngt-embedded" : "ngt-screen"}>
       {embedded ? (
         <div className="ngo-telem-head-stack">
-          {weeklyContexts.length > 0 ? (
+          {testWeek ? (
+            <span className="ng-kicker">{data?.week?.seasonName} · Semana 13 · Testes</span>
+          ) : weeklyContexts.length > 0 ? (
             <div className="ngo-ctx-badges" role="group" aria-label="Contextos da semana">
               {weeklyContexts.map((ctx) => {
                 const badge = badgeOfWeekContext(ctx);
@@ -430,7 +433,7 @@ export default function ActiveWeekTelemetry({
               ]}
             />
           )}
-          {badgeContexts.length > 1 && selected && (
+          {(testWeek || badgeContexts.length > 1) && selected && (
             <SelectPill
               icon={MapPin} ariaLabel="Sessão no contexto" label="Carro e pista"
               value={selected.key}

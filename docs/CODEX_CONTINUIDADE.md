@@ -1,5 +1,8 @@
 # Continuidade — iracing-analytics
 
+## Temporada da telemetria — 14/12/2026
+- lib/telemetry-season.ts unifica o calendário de active-week, plan e car-comparison. Semana 13 prioriza testes com dois carros. Cache atual de comparação até 6 h por seleção, CDN 300 s, histórico sob demanda. Build aprovado, 575 testes passaram e 1 ignorado. Na validação local com dados reais, Nürburgring teve 19 voltas e Watkins Glen 24, sem novos downloads de telemetria para os rankings. Acompanhar o primeiro acesso após a virada. Invalidação por tag continua global.
+
 ## Filtros compartilhados — 14/12/2026
 - SelectPill e night-grid-filters.css uniformizam as abas e os painéis internos. Build e 567 testes passaram, 1 ignorado. Cinco telas conferidas a 390 e 1440 px. Cache inalterado. Para investigar a troca de pista, separar custo de recalcular a telemetria e leitura de resultados prontos. Evitar aquecimento em massa.
 

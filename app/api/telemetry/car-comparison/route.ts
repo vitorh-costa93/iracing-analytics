@@ -1,4 +1,5 @@
-import { CACHE_TAGS, cachedJson } from "@/lib/cache";
+import { coversWholeSeason, telemetryWindow, testWeekPriority } from "@/lib/telemetry-season";
+import { CACHE_TAGS, cachedJson, cachedQuery } from "@/lib/cache";
 import { withDurableCache } from "@/lib/durable-cache";
 import { NextResponse } from "next/server";
 import { readFile } from "node:fs/promises";
@@ -65,9 +66,12 @@ function seasonKey(lap: LapRow): string | null {
  * race_results-based views") is this app's actual source of truth for that mapping -- already the ONLY
  * place season_start is read from for week numbering just below -- so it's the correct fallback here
  * too, not another guess at Garage61's payload shape. */
-async function seasonNameMap(): Promise<Map<string, string>> {
-  const { data } = await supabaseAdmin.from("v_season_calendar").select("season_id,season_name");
-  return new Map((data ?? []).map((row) => [String(row.season_id), row.season_name as string]));
+async function comparisonCalendar() {
+  return cachedQuery(["comparison-calendar"], async () => {
+    const { data, error } = await supabaseAdmin.from("v_season_calendar").select("season_id,season_name,season_start");
+    if (error) throw error;
+    return data ?? [];
+  }, { tags: [CACHE_TAGS.results], revalidate: 300 });
 }
 
 /** "trazer as condições da pista... o track usage, não só temperatura da pista" (10/09/2026) --
@@ -871,13 +875,13 @@ async function fetchAllDriverLaps(driverId: string) {
  * the other way around). Seasons are listed for this CATEGORY across every track the driver has ever
  * touched, independent of track; the track list is then scoped to whichever season is selected (or
  * every season, for "todas as temporadas"). BoP changes between seasons (see buildComparison's own
- * comment), so the default is still the single most recent season with data for this category, not
- * all-time -- just computed globally instead of per-track now. */
+ * comment), so the default follows the official season even before its first comparable laps. */
 async function listSeasonsAndTracks(driverId: string, category: Category, seasonParam: string | null, budget: { blocked: boolean }) {
   const rows = await fetchAllDriverLaps(driverId);
   const roughlyValid = rows.filter(isValidLap);
   const allCarIds = [...new Set(roughlyValid.map((lap) => lap.car_id as number))];
-  const [categoryByCar, calendarNames] = await Promise.all([resolveCarCategories(allCarIds), seasonNameMap()]);
+  const [categoryByCar, calendar] = await Promise.all([resolveCarCategories(allCarIds), comparisonCalendar()]);
+  const calendarNames = new Map(calendar.map(row => [String(row.season_id), String(row.season_name)]));
   const categoryLaps = roughlyValid.filter((lap) => categoryByCar.get(lap.car_id as number) === category);
 
   const seasonInfo = new Map<string, { seasonName: string; latestStartedAt: string; lapCount: number }>();
@@ -896,8 +900,13 @@ async function listSeasonsAndTracks(driverId: string, category: Category, season
   const seasons = [...seasonInfo.entries()]
     .map(([seasonId, info]) => ({ seasonId, seasonName: info.seasonName, lapCount: info.lapCount, latestStartedAt: info.latestStartedAt }))
     .sort((a, b) => b.latestStartedAt.localeCompare(a.latestStartedAt));
-  const selectedSeasonId = seasonParam === "all" ? null : seasonParam ?? seasons[0]?.seasonId ?? null;
+  const active = telemetryWindow(calendar);
+  const selectedSeasonId = seasonParam === "all" ? null : seasonParam ?? active?.id ?? seasons[0]?.seasonId ?? null;
+  if (active && !seasonInfo.has(active.id)) {
+    seasons.unshift({ seasonId: active.id, seasonName: active.name, lapCount: 0, latestStartedAt: "" });
+  }
 
+  const list = { seasons, selectedSeasonId, cacheValidUntil: active?.end ?? Date.now() + 120_000 };
   const scopedLaps = selectedSeasonId ? categoryLaps.filter((lap) => seasonKey(lap) === selectedSeasonId) : categoryLaps;
 
   // Cross-car plausibility check (31/08/2026: "só mostre no drop-down list pistas para as
@@ -938,7 +947,7 @@ async function listSeasonsAndTracks(driverId: string, category: Category, season
     byTrack.set(trackId, plausibleCars);
   }
   const cheapEligible = [...byTrack.entries()].filter(([, cars]) => cars.size >= 2);
-  if (!cheapEligible.length) return { seasons, selectedSeasonId, tracks: [] };
+  if (!cheapEligible.length) return { ...list, tracks: [] };
 
   // Real per-lap GPS verification (31/08/2026: "ainda segue com opções disponíveis que não podem ser
   // analisadas... se eu não consigo analisar Spa Francorchamps, então ele não precisa aparecer para
@@ -983,7 +992,7 @@ async function listSeasonsAndTracks(driverId: string, category: Category, season
     const finalCars = new Set(verified.filter((item) => referenceLapMeters === 0 || item.gpsDistanceMeters >= referenceLapMeters * 0.85).map((item) => item.carId));
     return [trackId, finalCars] as [number, Set<number>];
   }).filter(([, cars]) => cars.size >= 2);
-  if (!eligible.length) return { seasons, selectedSeasonId, tracks: [] };
+  if (!eligible.length) return { ...list, tracks: [] };
 
   const trackIds = eligible.map(([trackId]) => trackId);
   const carIds = [...new Set(eligible.flatMap(([, cars]) => [...cars]))];
@@ -998,14 +1007,15 @@ async function listSeasonsAndTracks(driverId: string, category: Category, season
     const track = trackNames.get(trackId);
     return {
       trackId,
+      testPriority: testWeekPriority(active, selectedSeasonId, cars, lapsByTrackAndCar.get(trackId)!),
       trackName: track?.name ?? `Pista ${trackId}`,
       trackVariant: track?.variant ?? null,
       carCount: cars.size,
       carNames: [...cars].map((id) => carNames.get(id) ?? `Carro ${id}`).sort((a, b) => a.localeCompare(b, "pt-BR")),
     };
-  }).sort((a, b) => a.trackName.localeCompare(b.trackName, "pt-BR"));
+  }).sort((a, b) => b.testPriority - a.testPriority || a.trackName.localeCompare(b.trackName, "pt-BR"));
 
-  return { seasons, selectedSeasonId, tracks };
+  return { ...list, tracks };
 }
 
 // 11/09/2026: "eu corri de Ferrari 499P em Road Atlanta essa Season, mas eu quero comparar com a
@@ -1023,7 +1033,7 @@ function weekNumberOf(lap: LapRow, seasonStartMs: number): number | null {
   return Math.floor((startedAt - seasonStartMs) / WEEK_MS) + 1;
 }
 
-async function buildComparison(driverId: string, trackId: number, category: Category, seasonParam: string | null, weekParam: string | null, compact: boolean, budget: { blocked: boolean }) {
+async function buildComparison(request: Request, driverId: string, trackId: number, category: Category, seasonParam: string | null, weekParam: string | null, compact: boolean, budget: { blocked: boolean }) {
   // Same silent-truncation bug fetchAllDriverLaps's own comment already documents (a plain
   // unranged .select() here caps at Supabase's own 1000-row default) -- this query was never given
   // the same .range() pagination when it was written, so a track with 1000+ total laps across every
@@ -1051,14 +1061,14 @@ async function buildComparison(driverId: string, trackId: number, category: Cate
     if (!byCarAll.has(carId)) byCarAll.set(carId, []);
     byCarAll.get(carId)!.push(lap);
   }
-  const [categoryByCar, calendarNames] = await Promise.all([resolveCarCategories([...byCarAll.keys()]), seasonNameMap()]);
+  const [categoryByCar, calendar] = await Promise.all([resolveCarCategories([...byCarAll.keys()]), comparisonCalendar()]);
+  const calendarNames = new Map(calendar.map(row => [String(row.season_id), String(row.season_name)]));
   const byCarCategory = new Map([...byCarAll].filter(([carId]) => categoryByCar.get(carId) === category));
 
   // Seasons this category has laps in at this track, newest first -- BoP changes between seasons
   // (29/08/2026: "muitas vezes eles trocam os BoP dos carros e aí algo que eu testei duas temporadas
   // atrás, não é mais verdade no contexto atual"), so comparing across seasons by default would
-  // silently mix cars under different balance rules. Default is therefore the single most recent
-  // season with data, not "all time" -- "all" is still offered explicitly for when that's wanted.
+  // silently mix cars under different balance rules. Default is the active calendar season -- "all" is still offered explicitly for when that's wanted.
   const seasonInfo = new Map<string, { seasonName: string; latestStartedAt: string; lapCount: number }>();
   for (const laps of byCarCategory.values()) {
     for (const lap of laps) {
@@ -1077,7 +1087,11 @@ async function buildComparison(driverId: string, trackId: number, category: Cate
   const seasons = [...seasonInfo.entries()]
     .map(([seasonId, info]) => ({ seasonId, seasonName: info.seasonName, lapCount: info.lapCount, latestStartedAt: info.latestStartedAt }))
     .sort((a, b) => b.latestStartedAt.localeCompare(a.latestStartedAt));
-  const selectedSeasonId = seasonParam === "all" ? null : seasonParam ?? seasons[0]?.seasonId ?? null;
+  const active = telemetryWindow(calendar);
+  const selectedSeasonId = seasonParam === "all" ? null : seasonParam ?? active?.id ?? seasons[0]?.seasonId ?? null;
+  if (active && !seasonInfo.has(active.id)) {
+    seasons.unshift({ seasonId: active.id, seasonName: active.name, lapCount: 0, latestStartedAt: "" });
+  }
 
   // Week numbers need the SELECTED season's own start date -- a lap's week is relative to whichever
   // season it's in, not a global calendar week. Only fetched when a specific season is selected;
@@ -1085,7 +1099,7 @@ async function buildComparison(driverId: string, trackId: number, category: Cate
   // unavailable there (the frontend hides the week picker in that case).
   let seasonStartMs: number | null = null;
   if (selectedSeasonId) {
-    const { data: calendarRow } = await supabaseAdmin.from("v_season_calendar").select("season_start").eq("season_id", selectedSeasonId).maybeSingle();
+    const calendarRow = calendar.find(row => String(row.season_id) === selectedSeasonId);
     seasonStartMs = calendarRow?.season_start ? new Date(calendarRow.season_start).getTime() : null;
   }
 
@@ -1100,6 +1114,23 @@ async function buildComparison(driverId: string, trackId: number, category: Cate
   }
   const weeks = [...weekInfo.entries()].map(([weekNumber, lapCount]) => ({ weekNumber, lapCount })).sort((a, b) => b.weekNumber - a.weekNumber);
   const selectedWeek = seasonStartMs === null || weekParam === "all" || !weekParam ? null : Number(weekParam);
+
+  // The full season and a single week have identical inputs only if every eligible
+  // lap has a known date inside that week. Never promote a stale or partial response.
+  const url = new URL(request.url);
+  if (compact && selectedWeek !== null && active?.id === selectedSeasonId &&
+      !request.headers.has("authorization") && !request.headers.has("x-analytics-warm") &&
+      !url.searchParams.has("refresh") && coversWholeSeason(weeks, seasonScopedLaps.length, selectedWeek)) {
+    url.searchParams.delete("week");
+    const cached = await lookupSeason(new Request(url));
+    if (cached.headers.get("X-Analytics-Cache") === "HIT") {
+      const result = await cached.json();
+      if (result.track?.id === trackId && result.selectedSeasonId === selectedSeasonId &&
+          coversWholeSeason(result.weeks, seasonScopedLaps.length, selectedWeek)) {
+        return { ...result, selectedWeek };
+      }
+    }
+  }
 
   // 11/09/2026: "veio com bug em road atlanta, a volta mais rápida é da Ferrari, uma volta de 57
   // segundos, total irreal" -- pooling every car's laps together for ONE shared plausibility cluster
@@ -1380,7 +1411,7 @@ async function handleGet(request: Request) {
     const params = new URL(request.url).searchParams;
     const categoryParam = params.get("category");
     if (categoryParam !== "gt3" && categoryParam !== "gtp") return NextResponse.json({ status: "error", message: "category deve ser gt3 ou gtp" }, { status: 400 });
-    const seasonParam = params.get("season"); // null = auto (latest season); "all" = no season filter; otherwise a specific season_id
+    const seasonParam = params.get("season"); // null = auto (official season); "all" = no season filter; otherwise a specific season_id
     const weekParam = params.get("week"); // null/"all" = every week in the selected season; otherwise a specific week number
 
     const budget = { blocked: false };
@@ -1396,7 +1427,7 @@ async function handleGet(request: Request) {
     }
     const trackId = Number(trackIdParam);
     if (!Number.isFinite(trackId)) return NextResponse.json({ status: "error", message: "trackId inválido" }, { status: 400 });
-    const result = await buildComparison(driver.id, trackId, categoryParam, seasonParam, weekParam, params.get("compact") === "1", budget);
+    const result = await buildComparison(request, driver.id, trackId, categoryParam, seasonParam, weekParam, params.get("compact") === "1", budget);
     if (budget.blocked) return partial(result);
     return cachedJson(result, { sMaxAge: 300, swr: 3600, tags: [CACHE_TAGS.laps] });
   } catch (error) {
@@ -1405,34 +1436,60 @@ async function handleGet(request: Request) {
 }
 
 const tags = [CACHE_TAGS.laps, CACHE_TAGS.results];
+// Current comparisons are retained across devices. The CDN keeps its shorter TTL.
 const options = { version: "comparison-v2", tags, ttlSeconds: 300 };
-const cachedComparison = withDurableCache(handleGet, options);
-const peekComparison = withDurableCache(handleGet, { ...options, lookupOnly: true });
+const currentOptions = { ...options, reuseClean: true, ttlSeconds: 6 * 3600, cdnSeconds: 300 };
+const historicalDetail = withDurableCache(handleGet, options);
+const currentDetail = withDurableCache(handleGet, currentOptions);
+const peekDetail = withDurableCache(handleGet, { ...currentOptions, lookupOnly: true });
+const lookupSeason = withDurableCache(handleGet, { ...currentOptions, lookupOnly: true, skipStale: true });
+const listOptions = { version: "comparison-list-v3", validUntil: (payload: unknown) =>
+  (payload as { cacheValidUntil: number }).cacheValidUntil };
+const currentList = withDurableCache(handleGet, { ...currentOptions, ...listOptions });
+const historicalList = withDurableCache(handleGet, { ...options, ...listOptions });
 
-// Compose the opening screen from the same shared entries used by the selectors.
-// Never put partial, stale or bypassed responses in the CDN.
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const params = url.searchParams;
-  if (params.get("initial") !== "1" || params.has("trackId") || params.has("season") ||
-      params.has("week") || params.has("refresh") || request.headers.has("authorization") ||
-      request.headers.has("x-analytics-warm")) return cachedComparison(request);
+  let active;
+  try {
+    active = telemetryWindow(await comparisonCalendar());
+  } catch {
+    return NextResponse.json({ status: "error", message: "Calendário indisponível" }, { status: 503 });
+  }
+  const automatic = !params.has("season");
+  if (automatic && active) params.set("season", active.id);
+  const current = !!active && params.get("season") === active.id;
+  const initial = params.get("initial") === "1" && automatic && !params.has("trackId") &&
+    !params.has("week") && !params.has("refresh") && !request.headers.has("authorization") &&
+    !request.headers.has("x-analytics-warm");
   params.delete("initial");
-  const listResponse = await cachedComparison(new Request(url));
-  if (!listResponse.ok) return listResponse;
+  const canonical = new Request(url, { headers: request.headers });
+  if (params.has("trackId")) {
+    const response = await (current ? currentDetail : historicalDetail)(canonical);
+    if (automatic && active && active.end - Date.now() < 300_000) response.headers.set("Cache-Control", "no-store");
+    return response;
+  }
+  const listResponse = await (current ? currentList : historicalList)(canonical);
+  if (!initial || !listResponse.ok) return listResponse;
   const list = await listResponse.clone().json();
-  const trackId = list.tracks?.[0]?.trackId;
-  if (list.status !== "ok" || !trackId || !list.selectedSeasonId) return listResponse;
-  params.set("trackId", String(trackId));
+  const first = list.tracks?.[0];
+  if (list.status !== "ok" || !first?.trackId || !list.selectedSeasonId) return listResponse;
+  params.set("trackId", String(first.trackId));
   params.set("season", String(list.selectedSeasonId));
   params.set("compact", "1");
-  const detail = await peekComparison(new Request(url));
-  if (!detail.ok) return listResponse;
-  const initial = await detail.json();
-  if (initial.status !== "ok" || initial.track?.id !== trackId) return listResponse;
+  if (first.testPriority) params.set("week", "13");
+  const detail = await peekDetail(new Request(url));
+  if (!detail.ok) {
+    // The next opening must be able to reuse the detail just filled by the first visitor.
+    listResponse.headers.set("Cache-Control", "no-store");
+    return listResponse;
+  }
+  const initialDetail = await detail.json();
+  if (initialDetail.status !== "ok" || initialDetail.track?.id !== first.trackId) return listResponse;
   const ttl = Math.min(...[listResponse, detail].map(response =>
     Number(response.headers.get("cache-control")?.match(/s-maxage=(\d+)/)?.[1] ?? 0)));
-  const body = { ...list, initial };
+  const body = { ...list, initial: initialDetail };
   return ttl > 0 ? cachedJson(body, { sMaxAge: ttl, tags })
     : NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
 }

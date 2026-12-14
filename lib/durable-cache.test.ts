@@ -246,3 +246,49 @@ it("reuses a shared detail across clients without computing cold opening preview
   expect(await (await peek(request("", { cookie: "client=mobile" }))).json()).toEqual({ status: "ok", value: 1 });
   expect(handler).toHaveBeenCalledTimes(1);
 });
+
+it("caps CDN freshness independently of the durable entry", async () => {
+  const handler = vi.fn(async () => good());
+  const wrapped = withDurableCache(handler, { ...options, ttlSeconds: 21600, cdnSeconds: 300 });
+  for (let i = 0; i < 2; i++) expect((await wrapped(request())).headers.get("cache-control")).toBe("public, s-maxage=300");
+  expect(handler).toHaveBeenCalledTimes(1);
+  const row = state.writes[0];
+  expect(Date.parse(String(row.refresh_after)) - Date.parse(String(row.generated_at))).toBe(21600000);
+});
+
+it("never serves the prior week when a lease is unavailable at reset", async () => {
+  let end = Date.now() + 10000;
+  const handler = vi.fn(async () => good(1)).mockResolvedValueOnce(good(0));
+  const wrapped = withDurableCache(handler, { ...options, validUntil: () => end });
+  await wrapped(request());
+  end = Date.now() - 1;
+  state.claim = false;
+  expect(await (await wrapped(request())).json()).toEqual({ status: "ok", value: 1 });
+});
+
+it("adopts a longer retention only for clean cached comparisons", async () => {
+  const handler = vi.fn(async () => good());
+  const wrapped = withDurableCache(handler, { ...options, reuseClean: true, ttlSeconds: 21600 });
+  await wrapped(request());
+  const row = state.writes[0];
+  row.generated_at = new Date(Date.now() - 3600000).toISOString();
+  row.refresh_after = new Date(Date.now() - 60000).toISOString();
+  row.invalidated_at = new Date(0).toISOString();
+  expect((await wrapped(request())).headers.get("x-analytics-cache")).toBe("HIT");
+  row.invalidated_at = row.refresh_after;
+  state.claim = false;
+  expect((await wrapped(request())).headers.get("x-analytics-cache")).toBe("STALE");
+  await Promise.all(state.pending);
+  expect(handler).toHaveBeenCalledTimes(1);
+});
+
+it("checks for reusable season results without triggering a second refresh", async () => {
+  const handler = vi.fn(async () => good());
+  await withDurableCache(handler, options)(request());
+  const lookup = withDurableCache(handler, { ...options, lookupOnly: true, skipStale: true });
+  expect((await lookup(request())).status).toBe(200);
+  state.writes[0].refresh_after = new Date(Date.now() - 1000).toISOString();
+  expect((await lookup(request())).status).toBe(404);
+  expect(state.pending).toHaveLength(0);
+  expect(handler).toHaveBeenCalledTimes(1);
+});

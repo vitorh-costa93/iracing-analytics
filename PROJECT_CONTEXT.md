@@ -1,5 +1,7 @@
 # Racing Analytics — contexto do projeto
 
+14/12/2026 — A telemetria ativa, o plano e a comparação seguem a temporada do calendário oficial até a Semana 13 inclusive. Testes não entram em resultados de corrida ou iRating. Na semana de testes, a comparação começa pelas pistas mais recentes com pelo menos dois carros elegíveis nessa semana. As demais usam a temporada inteira e o histórico continua selecionável. A temporada nova abre mesmo sem voltas. Cache compartilhado sob demanda conforme docs/CACHE.md.
+
 14/12/2026 — Filtros da Visão Geral, Deep Dive e Setup Lab, inclusive painéis internos, compartilham SelectPill com ícone, rótulo visível e select nativo. O estilo comum está em app/night-grid-filters.css. Grupos de botões preservam a troca direta de opção. Abaixo de 1551 px o cabeçalho mantém o avatar e oculta o nome para caber na janela.
 
 14/12/2026 — Deep Dive usa destaque sem sublinhado e filtros responsivos com rótulos. A abertura da comparação consulta a lista e inclui os dados compactos da primeira pista quando disponíveis no cache compartilhado. Em falta, os filtros aparecem antes do cálculo. Os traços individuais continuam separados e sob demanda.

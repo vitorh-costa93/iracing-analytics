@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { waitUntil } from "@vercel/functions";
 
-type Options = { lookupOnly?: boolean; version: string; tags: string[]; ttlSeconds: number; maxBytes?: number; maxStaleSeconds?: number; cacheKeySuffix?: string; validUntil?: (payload: unknown) => number | null; visibility?: "public" | "private" };
+type Options = { skipStale?: boolean; reuseClean?: boolean; cdnSeconds?: number; lookupOnly?: boolean; version: string; tags: string[]; ttlSeconds: number; maxBytes?: number; maxStaleSeconds?: number; cacheKeySuffix?: string; validUntil?: (payload: unknown) => number | null; visibility?: "public" | "private" };
 type Entry = { payload: unknown; generated_at: string; refresh_after: string; invalidated_at?: string; version: string };
 const TABLE = "analytics_response_cache";
 const HARD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -91,7 +91,7 @@ export function withDurableCache<R extends Request>(handler: (request: R) => Pro
         if (!warm && !error) {
           const boundary = options.validUntil?.(payload) ?? Infinity;
           const seconds = Math.max(0, Math.floor((Math.min(Date.parse(startedAt) + options.ttlSeconds * 1000, Date.parse(startedAt) + hardTtlMs, boundary) - Date.now()) / 1000));
-          result.headers.set("Cache-Control", seconds > 0 ? `public, s-maxage=${seconds}` : "no-store");
+          result.headers.set("Cache-Control", seconds > 0 ? `public, s-maxage=${Math.min(seconds, options.cdnSeconds ?? seconds)}` : "no-store");
         }
         return result;
       } catch {
@@ -107,14 +107,18 @@ export function withDurableCache<R extends Request>(handler: (request: R) => Pro
 
     const now = Date.now();
     const generated = Date.parse(entry?.generated_at ?? "");
-    const refreshAfter = Date.parse(entry?.refresh_after ?? "");
+    const storedRefresh = Date.parse(entry?.refresh_after ?? "");
     const validUntil = entry ? options.validUntil?.(entry.payload) ?? Infinity : Infinity;
     const invalidatedAt = Date.parse(entry?.invalidated_at ?? "");
+    // Adopt a longer policy for existing clean results without re-reading telemetry.
+    // An explicit invalidation always wins over the retention policy.
+    const refreshAfter = options.reuseClean && invalidatedAt <= generated && storedRefresh > generated
+      ? generated + options.ttlSeconds * 1000 : storedRefresh;
     const dirtyExpired = invalidatedAt > generated && now - invalidatedAt >= 15 * 60_000;
     const usable = entry && entry.version === options.version && isOkPayload(entry.payload)
       && Number.isFinite(generated) && generated <= now && now - generated < hardTtlMs && Number.isFinite(refreshAfter) && now < validUntil && !dirtyExpired;
     // Optional opening detail: never delay the list with a cold computation.
-    if (options.lookupOnly && !usable) return new Response(null, { status: 404 });
+    if (options.lookupOnly && (!usable || (options.skipStale && refreshAfter <= now))) return new Response(null, { status: 404 });
     if (entry && (warm || !usable)) {
       try {
         const { data, error } = await db.rpc("claim_analytics_cache_refresh", { p_key: key, p_lease_seconds: LEASE_SECONDS });
@@ -128,7 +132,7 @@ export function withDurableCache<R extends Request>(handler: (request: R) => Pro
         // A person is waiting: never show an error. Serve the last good payload of this contract
         // (marked STALE, never CDN-cached); if none is servable, compute once without writing storage.
         const servable = entry.version === options.version && isOkPayload(entry.payload)
-          && Number.isFinite(generated) && generated <= now && now - generated < hardTtlMs;
+          && Number.isFinite(generated) && generated <= now && now - generated < hardTtlMs && now < validUntil;
         if (!servable) return annotated(await handler(request), "UNAVAILABLE", true);
         return Response.json(entry.payload, { headers: {
           "X-Analytics-Cache": "STALE", "X-Analytics-Generated-At": entry.generated_at, "Cache-Control": "no-store",
@@ -153,7 +157,7 @@ export function withDurableCache<R extends Request>(handler: (request: R) => Pro
     return Response.json(entry.payload, { headers: {
       "X-Analytics-Cache": stale ? "STALE" : "HIT",
       "X-Analytics-Generated-At": entry.generated_at,
-      "Cache-Control": stale || warm ? "no-store" : `public, s-maxage=${remaining}`,
+      "Cache-Control": stale || warm ? "no-store" : `public, s-maxage=${Math.min(remaining, options.cdnSeconds ?? remaining)}`,
       "Vercel-Cache-Tag": options.tags.join(","),
     } });
   };

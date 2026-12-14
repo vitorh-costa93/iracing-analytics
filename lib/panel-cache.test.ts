@@ -72,3 +72,12 @@ it("one manual status request clears all panel snapshots", async () => {
   expect(peekPanel(url)).toBeNull();
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
+
+it("expires the season list at a numeric calendar boundary", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ status: "ok", cacheValidUntil: Date.now() + 1000 })));
+  await fetchPanel(url);
+  expect(peekPanel(url)).toBeTruthy();
+  vi.advanceTimersByTime(1000);
+  expect(peekPanel(url)).toBeNull();
+});

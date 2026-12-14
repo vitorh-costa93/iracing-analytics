@@ -35,7 +35,7 @@ import { trackUiEvent } from "@/lib/track-ui-event";
  */
 type Category = "gt3" | "gtp";
 type SeasonOption = { seasonId: string; seasonName: string };
-type TrackOption = { trackId: number; trackName: string; trackVariant: string | null; carCount: number };
+type TrackOption = { testPriority?: number; trackId: number; trackName: string; trackVariant: string | null; carCount: number };
 type ListPayload = { initial?: ComparisonPayload; status: string; seasons: SeasonOption[]; selectedSeasonId: string | null; tracks: TrackOption[]; message?: string };
 type Consistency = { stddev: number; label: string } | null;
 type InputConsistency = { overall: { score: number; label: string }; channels: { channel: string; name: string; score: number; label: string }[] } | null;
@@ -48,6 +48,7 @@ type CarRow = {
 };
 type ComparisonPayload = {
   selectedSeasonId?: string;
+  selectedWeek?: number | null;
   status: string; message?: string;
   track: { id: number; name: string; variant: string | null } | null;
   cars: CarRow[]; ownCarId: number | null; plausibleLapCount?: number;
@@ -88,7 +89,7 @@ export default function CarCompareView() {
   const [category, setCategory] = useState<Category>("gt3");
   const [initial] = useState(() => peekPanel<ListPayload>("/api/telemetry/car-comparison?category=gt3&initial=1"));
   const [season, setSeason] = useState(initial?.selectedSeasonId ?? "auto");
-  const [week, setWeek] = useState("all");
+  const [weekChoice, setWeek] = useState("auto");
   const [selection, setSelection] = useState(() => ({
     revision, key: `gt3|${initial?.selectedSeasonId ?? "auto"}`, value: initial,
   }));
@@ -139,19 +140,21 @@ export default function CarCompareView() {
     // Limpa já o que era da classe antiga; com a lista em cache, escolhe a temporada/pista sincronicamente.
     setSeason(cached?.selectedSeasonId ?? "auto");
     setTrackId(cached?.tracks[0]?.trackId ?? null);
-    setWeek("all");
+    setWeek("auto");
     setDetail(null);
     setCarAId(null);
     setCarBId(null);
     setOpenId(null);
   }
 
+  const preferred = list?.tracks.find(track => track.trackId === trackId)?.testPriority;
+  const week = weekChoice === "auto" ? (preferred ? "13" : "all") : weekChoice;
   const detailUrl = trackId !== null && list?.tracks.some(track => track.trackId === trackId)
     ? `/api/telemetry/car-comparison?trackId=${trackId}&category=${category}&compact=1${season !== "auto" ? `&season=${season}` : ""}${week !== "all" ? `&week=${week}` : ""}` : null;
   const cachedDetail = useMemo(() => {
     if (!detailUrl) return null;
     const ready = list?.initial;
-    if (ready && ready.track?.id === trackId && ready.selectedSeasonId === season && week === "all") return ready;
+    if (ready && ready.track?.id === trackId && ready.selectedSeasonId === season && String(ready.selectedWeek ?? "all") === week) return ready;
     return peekPanel<ComparisonPayload>(detailUrl);
   }, [detailUrl, list, trackId, season, week]);
   const data = detail?.url === detailUrl ? detail.value : cachedDetail;
@@ -256,9 +259,9 @@ export default function CarCompareView() {
   return (
     <div className="ngc-screen">
       <div className="ngc-toolbar ng-filter-bar">
-        <SelectPill icon={CalendarDays} ariaLabel="Temporada" value={seasonValue} options={seasonOptions} onChange={(value) => { setSeason(value); setWeek("all"); }} />
+        <SelectPill icon={CalendarDays} ariaLabel="Temporada" value={seasonValue} options={seasonOptions} onChange={(value) => { setSeason(value); setWeek("auto"); }} />
         <SelectPill icon={MapPin} ariaLabel="Pista" value={trackId !== null ? String(trackId) : ""} disabled={!trackOptions.length}
-          options={trackOptions.length ? trackOptions : [{ value: "", label: "Nenhuma pista com 2 carros" }]} onChange={(value) => { setTrackId(Number(value)); setWeek("all"); }} />
+          options={trackOptions.length ? trackOptions : [{ value: "", label: "Nenhuma pista com 2 carros" }]} onChange={(value) => { setTrackId(Number(value)); setWeek("auto"); }} />
         <SelectPill icon={CarFront} ariaLabel="Classe" value={category} options={CLASS_OPTIONS} onChange={changeCategory} />
         {!!data?.weeks && data.weeks.length > 0 && (
           <SelectPill icon={Flag} ariaLabel="Semana" value={week} onChange={setWeek}
@@ -275,7 +278,7 @@ export default function CarCompareView() {
           tone="empty"
           title={`Nenhuma pista com dois carros de ${category === "gtp" ? "GTP" : "GT3"}`}
           description={seasonValue !== "all" ? "Ainda não há voltas válidas com dois carros nesta temporada." : "Ainda não há voltas válidas com dois carros."}
-          action={seasonValue !== "all" ? <button type="button" className="ng-button" onClick={() => { setSeason("all"); setWeek("all"); }}>Ver todas as temporadas</button> : undefined}
+          action={seasonValue !== "all" ? <button type="button" className="ng-button" onClick={() => { setSeason("all"); setWeek("auto"); }}>Ver todas as temporadas</button> : undefined}
         />
       ) : loadingData ? (
         <SkeletonPanel cards={3} rows={5} label="Separando as voltas plausíveis de cada carro e conferindo o GPS…" />

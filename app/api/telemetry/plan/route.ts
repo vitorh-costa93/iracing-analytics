@@ -1,6 +1,7 @@
+import { telemetryWindow } from "@/lib/telemetry-season";
 import { NextResponse } from "next/server";
 import { withDurableCache } from "@/lib/durable-cache";
-import { analyticsValidUntil, nextAnalyticsBoundary } from "@/lib/analytics-validity";
+import { analyticsValidUntil } from "@/lib/analytics-validity";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { CACHE_TAGS, cachedJson } from "@/lib/cache";
 import { normalizeRaceClass } from "@/lib/winner-gap";
@@ -25,7 +26,6 @@ const CACHE_TTL_MS = 120_000;
 let cache: { expiresAt: number; payload: unknown } | null = null;
 function resetPlanCache() { cache = null; }
 const PAGE = 1000;
-const WEEK_MS = 7 * 86_400_000;
 const MAX_ACTIVE_CONTEXTS = 6;
 /** Voltas candidatas lidas por contexto (as mais rápidas marcadas como limpas); só 24 vão para os setores. */
 const LAP_CANDIDATES = 60;
@@ -69,7 +69,7 @@ async function handleGet() {
   }
 }
 
-export const GET = withDurableCache(handleGet, { version: "plan-v1", tags: [CACHE_TAGS.laps, CACHE_TAGS.results], ttlSeconds: 120, validUntil: analyticsValidUntil });
+export const GET = withDurableCache(handleGet, { version: "plan-v2", tags: [CACHE_TAGS.laps, CACHE_TAGS.results], ttlSeconds: 120, validUntil: analyticsValidUntil });
 
 async function build() {
   const { data: driver, error: driverError } = await supabaseAdmin.from("drivers").select("id").order("updated_at", { ascending: false }).limit(1).maybeSingle();
@@ -83,11 +83,12 @@ async function build() {
   const seasons: SeasonInfo[] = calendars.map((row) => ({ id: String(row.season_id), name: row.season_name, start: row.season_start }))
     .sort((a, b) => new Date(b.start).getTime() - new Date(a.start).getTime());
   const now = Date.now();
-  const current = seasons.find((season) => now >= new Date(season.start).getTime() && now < new Date(season.start).getTime() + 12 * WEEK_MS) ?? null;
-  if (!current) return { status: "ok", generatedAt: new Date().toISOString(), season: null };
-  const currentWeek = Math.floor((now - new Date(current.start).getTime()) / WEEK_MS) + 1;
-  const weekStart = new Date(new Date(current.start).getTime() + (currentWeek - 1) * WEEK_MS);
-  const weekEnd = new Date(weekStart.getTime() + WEEK_MS);
+  const window = telemetryWindow(calendars, now);
+  const current = seasons.find(season => season.id === window?.id);
+  if (!current || !window) return { status: "ok", generatedAt: new Date().toISOString(), season: null };
+  const currentWeek = window.week;
+  const weekStart = new Date(window.start);
+  const weekEnd = new Date(window.end);
   const calendar = calendars.find((row) => String(row.season_id) === current.id)!;
 
   const [races, fieldRows, sessions, setups, contextRows, cars, tracks, groupRows] = await Promise.all([
@@ -239,7 +240,7 @@ async function build() {
   return {
     status: "ok",
     generatedAt: new Date().toISOString(),
-    cacheValidUntil: nextAnalyticsBoundary([current.start]),
+    cacheValidUntil: window.end,
     season: { id: current.id, name: current.name, week: currentWeek, source: calendar.source_file_name, importedAt: calendar.source_uploaded_at },
     plan: { exercises, leak: leak ? { car: leak.carName, leakIrating: leak.leakIrating, races: leak.races, exits: leak.exits } : null, fieldRaces: exits.size },
     calendar: { rows: calendarRowsOut },

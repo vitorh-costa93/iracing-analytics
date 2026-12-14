@@ -48,7 +48,7 @@ async function request(url: string, version: number): Promise<Snapshot> {
   if (parsed?.status !== "ok") return item;
   const now = Date.now();
   const generated = Date.parse(response.headers.get("X-Analytics-Generated-At") ?? "");
-  const boundary = Date.parse(parsed.cacheValidUntil ?? "");
+  const boundary = typeof parsed.cacheValidUntil === "number" ? parsed.cacheValidUntil : Date.parse(parsed.cacheValidUntil ?? "");
   const ttl = url.startsWith("/api/telemetry/car-comparison?") ? 300 : 120;
   const limit = Number(control.match(/(?:s-maxage|max-age)=(\d+)/i)?.[1] ?? ttl);
   item.until = Math.min(

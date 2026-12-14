@@ -1,5 +1,7 @@
 # Cache compartilhado (servidor/CDN)
 
+Temporada ativa (14/12/2026) — A comparação normaliza a abertura para a chave da temporada oficial. Lista e detalhes atuais ficam até 6 h no servidor enquanto limpos e até 300 s na CDN. Histórico continua sob demanda com 300 s. A lista expira na virada semanal e a Semana 13 prioriza testes recentes. Quando todas as voltas elegíveis pertencem à semana selecionada, uma comparação compacta de temporada válida pode alimentar o mesmo recorte sem novos downloads. Invalidações por laps e results permanecem globais. Telemetria ativa e plano usam 120 s e respeitam o limite oficial da semana, inclusive quando não há lease. A consulta de calendário usa a tag results por 300 s. Sem ampliação das cotas.
+
 Abertura da comparação (14/12/2026) — initial=1 compõe a lista e a primeira pista compacta a partir das chaves compartilhadas existentes. lookupOnly evita calcular o detalhe ausente durante essa leitura. A resposta combinada usa o menor TTL restante das duas entradas e as tags laps e results. Dados vencidos não recebem cache de CDN. Não há pré-aquecimento de telemetria.
 
 ## Correção de frescor — 21/10/2026
