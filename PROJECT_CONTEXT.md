@@ -482,3 +482,11 @@ O estado conhecido é **aguardando disponibilidade/exceção/resposta de registr
 - **Guard-rails mantidos.** O relatório segue com cache em memória de 120 s por scope+segmento; nenhuma escrita em Storage, cron novo ou backfill. O custo extra por requisição fria é uma consulta paginada a `race_field_results` (~poucos milhares de linhas, 9 colunas) e até 40 consultas pequenas de voltas das saídas.
 - **Plano e volta (Telemetry Lab).** Nova subaba ao lado de Semana ativa, Race Debrief e Comparação de carros (que seguem iguais); ver `app/api/telemetry/plan/route.ts`, `lib/telemetry-plan.ts` e `components/telemetry/TrainingPlan.tsx`.
 - **Referência visual aprovada:** mockup no Artifact "Racing Analytics — adições ao app atual" (telas 0–8), construído sobre o CSS real.
+
+### Painéis, agente e interface · 13/12/2026
+
+O RacingAnalyticsAgent alimenta resultados, voltas, setups e referências via /api/agent/ingest. Os nomes antigos em campos e URLs permanecem por compatibilidade. A ingestão de telemetria invalida laps, a de setups invalida results (inclui o inventário na impressão digital). O orçamento e a lista de aquecimento continuam iguais.
+
+O cache de leituras dos painéis está em lib/panel-cache.ts. Veja docs/CACHE.md para os prazos e exceções. O status compartilhado detecta mudanças das datas das fontes e atualiza os painéis montados. Atualizar dados reaproveita a resposta de status. O Race Debrief usa diretamente a corrida padrão resolvida pelo servidor. A comparação paraleliza metadados independentes e limpa a semana ao trocar pista ou temporada. A primeira leitura sem cache continua dependente do histórico e das verificações GPS.
+
+O arquivo app/night-grid-glass.css aplica reflexos em CSS nos controles, navegação e popups. A referência https://liquidglass.onemorethink.dev/ descreve refração via WebGL2. A aplicação mantém as superfícies analíticas sólidas e usa desfoque apenas em superfícies sobrepostas e navegação, com alternativas para contraste e movimento reduzido. Verificações locais com dados simulados em 390 e 1440 px. Latência e consumo de produção ainda não medidos.

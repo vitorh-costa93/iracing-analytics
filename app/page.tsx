@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchPanel, invalidatePanels, panelRevision, usePanelRevision } from "@/lib/panel-cache";
 import { useCallback, useEffect, useState } from "react";
 import "./night-grid-overview.css";
 import "./night-grid-telemetry.css";
@@ -136,33 +137,43 @@ export default function Home() {
   const [chartSeries, setChartSeries] = useState<string>("all");
   const [toolsOpen, setToolsOpen] = useState(false);
 
-  const loadDashboard = useCallback(async (force = false) => {
-    const cacheKey = "iracing-dashboard-overview-v2";
-    if (!force) {
+  const revision = usePanelRevision();
+  const loadDashboard = useCallback(async () => {
+    const version = panelRevision();
+    const cacheKey = "iracing-dashboard-overview-v3";
+    if (version === 0) {
       try {
         const cached = window.localStorage.getItem(cacheKey);
         if (cached) {
-          setData(JSON.parse(cached) as DashboardData);
-          setLoading(false);
+          const snapshot = JSON.parse(cached);
+          if (snapshot.data?.status === "ok" && snapshot.expiresAt > Date.now()) {
+            setData(snapshot.data);
+            setLoading(false);
+          }
         }
       } catch {}
     }
     try {
-      const response = await fetch("/api/dashboard/overview" + (force ? "?refresh=1" : ""), { cache: force ? "no-store" : "default" });
+      const response = await fetchPanel("/api/dashboard/overview");
       const result = await response.json();
+      if (version !== panelRevision()) return;
       if (!response.ok) throw new Error(result.message ?? "Erro ao carregar dashboard");
       setData(result);
-      try { window.localStorage.setItem(cacheKey, JSON.stringify(result)); } catch {}
+      try {
+        if (response.headers.get("Cache-Control")?.includes("no-store")) window.localStorage.removeItem(cacheKey);
+        else window.localStorage.setItem(cacheKey, JSON.stringify({ data: result, expiresAt: Number(response.headers.get("X-Panel-Expires")) }));
+      } catch {}
     } catch (error) {
+      if (version !== panelRevision()) return;
       setMessage(error instanceof Error ? error.message : "Erro ao carregar dashboard");
     } finally {
-      setLoading(false);
+      if (version === panelRevision()) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     loadDashboard();
-  }, [loadDashboard]);
+  }, [loadDashboard, revision]);
 
   // The native agent writes outside this tab. Revalidate cached reads on return from the game
   // and while visible; never trigger Garage61 sync or heavy force-refresh from a timer.
@@ -189,7 +200,7 @@ export default function Home() {
       const payload = event.data as { source?: string; message?: string };
       if (payload?.source !== "iracing-analytics-import") return;
       setMessage(payload.message ?? "Importação concluída.");
-      void loadDashboard(true);
+      invalidatePanels(true);
     }
     window.addEventListener("message", onImportComplete);
     return () => window.removeEventListener("message", onImportComplete);
@@ -205,7 +216,6 @@ export default function Home() {
     }
     function onDone(event: Event) {
       setMessage((event as CustomEvent<DataSyncDetail>).detail.message);
-      void loadDashboard(true);
     }
     window.addEventListener(DATA_SYNC_PROGRESS_EVENT, onProgress);
     window.addEventListener(DATA_SYNC_DONE_EVENT, onDone);
@@ -383,7 +393,7 @@ export default function Home() {
         {/* Ações que o mockup não redesenha e que continuam existindo: atalhos das fontes, calendário,
          * debrief da semana/season. No celular ficam atrás do botão ⋯ do cabeçalho. Ficam numa linha discreta logo abaixo do título. */}
         <div className="ngo-tools" data-open={toolsOpen ? "" : undefined}>
-          <SeasonCalendarImportModal onImported={() => loadDashboard(true)} />
+          <SeasonCalendarImportModal onImported={() => invalidatePanels(true)} />
         </div>
 
         <SegmentedControl className="ngo-mobile-filter" ariaLabel="Categoria da página" value={mobileFilter} onChange={(value) => { setMobileFilter(value); setChartSeries("all"); }}

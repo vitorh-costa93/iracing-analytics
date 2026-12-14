@@ -679,19 +679,21 @@ async function resolveCarCategories(carIds: number[]): Promise<Map<number, Categ
   if (!carIds.length) return result;
   const excludedCarIds = new Set<number>(); // GTP handled separately below; this is LMP2 and any other non-GT3 sports_car group
   const gtpCarIds = new Set<number>();
-  const { data: groups } = await supabaseAdmin.from("car_groups").select("id,name").in("name", ["GTP", "LMP2"]);
-  for (const group of groups ?? []) {
+  const [{ data: groups }, { data: ratingRows }, { data: carRows }] = await Promise.all([
+    supabaseAdmin.from("car_groups").select("id,name").in("name", ["GTP", "LMP2"]),
+    supabaseAdmin.from("car_rating_categories").select("car_id,rating_category").in("car_id", carIds),
+    supabaseAdmin.from("cars").select("id,name").in("id", carIds),
+  ]);
+  await Promise.all((groups ?? []).map(async group => {
     const { data: members } = await supabaseAdmin.from("car_group_members").select("car_id").eq("car_group_id", group.id);
     const ids = (members ?? []).map((row) => row.car_id as number);
     if (group.name === "GTP") ids.forEach((id) => gtpCarIds.add(id));
     else ids.forEach((id) => excludedCarIds.add(id));
-  }
-  const { data: ratingRows } = await supabaseAdmin.from("car_rating_categories").select("car_id,rating_category").in("car_id", carIds);
+  }));
   const ratingByCar = new Map((ratingRows ?? []).map((row) => [row.car_id as number, row.rating_category as string]));
   // Name-based fallback in case this Supabase instance never got an "LMP2" car_groups row seeded --
   // catches the exact car that leaked into "gt3" live (Dallara P217) plus the other current-era
   // iRacing LMP2 chassis, without depending on that group existing.
-  const { data: carRows } = await supabaseAdmin.from("cars").select("id,name").in("id", carIds);
   const lmp2NamePattern = /\bLMP2\b|Dallara P217|Oreca 07/i;
   const lmp2ByName = new Set((carRows ?? []).filter((row) => lmp2NamePattern.test(row.name)).map((row) => row.id as number));
   for (const carId of carIds) {
@@ -875,10 +877,9 @@ async function listSeasonsAndTracks(driverId: string, category: Category, season
   const rows = await fetchAllDriverLaps(driverId);
   const roughlyValid = rows.filter(isValidLap);
   const allCarIds = [...new Set(roughlyValid.map((lap) => lap.car_id as number))];
-  const categoryByCar = await resolveCarCategories(allCarIds);
+  const [categoryByCar, calendarNames] = await Promise.all([resolveCarCategories(allCarIds), seasonNameMap()]);
   const categoryLaps = roughlyValid.filter((lap) => categoryByCar.get(lap.car_id as number) === category);
 
-  const calendarNames = await seasonNameMap();
   const seasonInfo = new Map<string, { seasonName: string; latestStartedAt: string; lapCount: number }>();
   for (const lap of categoryLaps) {
     const seasonId = seasonKey(lap);
@@ -1050,7 +1051,7 @@ async function buildComparison(driverId: string, trackId: number, category: Cate
     if (!byCarAll.has(carId)) byCarAll.set(carId, []);
     byCarAll.get(carId)!.push(lap);
   }
-  const categoryByCar = await resolveCarCategories([...byCarAll.keys()]);
+  const [categoryByCar, calendarNames] = await Promise.all([resolveCarCategories([...byCarAll.keys()]), seasonNameMap()]);
   const byCarCategory = new Map([...byCarAll].filter(([carId]) => categoryByCar.get(carId) === category));
 
   // Seasons this category has laps in at this track, newest first -- BoP changes between seasons
@@ -1058,7 +1059,6 @@ async function buildComparison(driverId: string, trackId: number, category: Cate
   // atrás, não é mais verdade no contexto atual"), so comparing across seasons by default would
   // silently mix cars under different balance rules. Default is therefore the single most recent
   // season with data, not "all time" -- "all" is still offered explicitly for when that's wanted.
-  const calendarNames = await seasonNameMap();
   const seasonInfo = new Map<string, { seasonName: string; latestStartedAt: string; lapCount: number }>();
   for (const laps of byCarCategory.values()) {
     for (const lap of laps) {

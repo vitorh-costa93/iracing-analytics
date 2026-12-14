@@ -46,7 +46,7 @@ Rotas `setup/*` guardam apenas no Data Cache e respondem `private`. `?refresh=1`
 - `results` + `laps` + `sync-status`: sync/all, sync/catalog, sync/car-groups, sync/irstats, sync/irstats/ingest, setup/garage61-import
 - `results` + `sync-status`: sync/profile, sync/rating-history
 - `laps` + `sync-status`: sync/incremental, sync/laps, sync/laps-all, sync/laps-batch, sync/garage61-laps, sync/telemetry, sync/telemetry-backfill
-- `results` + `laps` + `telemetry-ref` + `sync-status`: agent/ingest POST, cron/hourly-sync
+- `results` + `laps` + `telemetry-ref` + `sync-status`: cron/hourly-sync
 - `results` + `laps`: season-calendar/import, setup/inventory POST
 - `telemetry-ref` + `laps`: telemetry/reference POST
 
@@ -56,5 +56,12 @@ Invalidação = `revalidateTag` + `invalidateByTag` (`@vercel/functions`); falha
 
 - `GET /api/garage61/laps/{id}/telemetry`: dado imutável por id. 200 com payload: `public, s-maxage=31536000, max-age=31536000, immutable` + `Vercel-Cache-Tag: laps`. Erros e CSV vazio: `no-store`. Storage primeiro, Garage61 como fallback (inalterado).
 - `GET /api/telemetry/reference`: `cachedJson` tag `telemetry-ref`; referência real 3600 + swr 86400; sem referência/indisponível 60 + swr 300; erro `no-store`. O POST invalida `telemetry-ref` + `laps` via `withInvalidate`.
-- `setup/inventory` e `setup/library`: só `private, max-age=300` (nunca `public`); POST ao mesmo URL invalida a cópia do navegador. `setup/engineer/chat` GET continua sem header de cache (thread muda a cada POST).
+- `setup/inventory` e `setup/library`: `private, no-cache` após o wrapper durável (nunca `public`); POST ao mesmo URL invalida a cópia do navegador. `setup/engineer/chat` GET continua sem header de cache (thread muda a cada POST).
 - Clientes: leituras (CarCompareView, ActiveWeekTelemetry, SetupLabView chat) não usam mais `cache: "no-store"`; `no-store` só em POST/DELETE, `?refresh=1` do overview e retry do debrief. CarCompareView não rebusca a lista quando `season` muda de `auto` para o id resolvido.
+
+### Painéis no navegador e agente · 13/12/2026
+
+- Após uma gravação do agente, telemetry invalida laps, ibt_setup invalida results, result e ibt_result invalidam results e laps, reference invalida telemetry-ref e laps. Todos invalidam sync-status. Duplicatas retornam antes da gravação.
+- lib/panel-cache.ts compartilha GETs JSON por URL completa na aba do navegador. Limite de 36 respostas de até 2 milhões de caracteres cada. Até 120 s, ou 300 s para comparação, respeitando a geração, o TTL e a fronteira semanal quando informados. O cache ignora erros, parciais, STALE e no-store. Promessas de uma geração anterior não repovoam a atual.
+- O status já consultado pelo cabeçalho acompanha as datas de resultados, telemetria, setups e referências. Mudanças detectadas, atualizações manuais e uploads locais invalidam os painéis. A detecção pelas datas pode não captar uma importação histórica que não avance a data mais recente. Não há notificações em tempo real.
+- Inventário e biblioteca privados podem iniciar da última visualização em memória e revalidam sempre. Chat, mutações e CSVs ficam fora do cache JSON. A Visão Geral limita também a validade da prévia local. Atualizar dados na Visão Geral mantém o bypass explícito.

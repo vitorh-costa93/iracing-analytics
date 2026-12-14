@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchPanel, usePanelRevision } from "@/lib/panel-cache";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KpiCard, Panel, SegmentedControl, SelectPill, SkeletonPanel, StatePanel } from "@/components/ui";
 import { DeltaByContext, GapToWinner, gapOverall, type RankingItem, type WinnerGapItem } from "@/components/overview/PerformancePanels";
@@ -72,11 +74,12 @@ export default function HistoryView() {
   const matrixRef = useRef<SVGSVGElement | null>(null);
   const [matrixSize, setMatrixSize] = useState<{ w: number; h: number }>({ w: 600, h: 240 });
 
+  const revision = usePanelRevision();
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setError(null);
-    fetch(`/api/telemetry/history?seasonId=${encodeURIComponent(seasonId)}&segment=${segment}`)
+    fetchPanel(`/api/telemetry/history?seasonId=${encodeURIComponent(seasonId)}&segment=${segment}`)
       .then(async (res) => {
         const json = await res.json();
         if (!res.ok || json.status === "error") throw new Error(json.message ?? "Erro ao carregar histórico");
@@ -85,7 +88,7 @@ export default function HistoryView() {
       .catch((err) => alive && setError(err instanceof Error ? err.message : "Erro ao carregar histórico"))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [seasonId, segment, retry]);
+  }, [revision, seasonId, segment, retry]);
 
   useEffect(() => {
     const el = matrixRef.current;

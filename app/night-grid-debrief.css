@@ -147,7 +147,7 @@
 .ngc-filter > svg { color: #80a9ef; top: 18px; left: 13px; }
 .ngc-filter > span:first-of-type { left: 40px; top: 7px; color: #a0afd0; font: 600 10px/14px var(--ng-font-body); text-transform: uppercase; letter-spacing: .11em; }
 .ngc-filter .ng-select { display: flex; width: 100%; }
-.ngc-filter .ng-select select { width: 100%; min-width: 0; height: 54px; background: transparent; padding: 17px 29px 0 40px; font-size: 14px; font-weight: 500; text-overflow: ellipsis; border: 0; border-radius: 11px; }
+.ngc-filter .ng-select select { width: 100%; min-width: 0; height: 54px; background: transparent; box-shadow: none; padding: 17px 29px 0 40px; font-size: 14px; font-weight: 500; text-overflow: ellipsis; border: 0; border-radius: 11px; }
 .ngc-filter .ng-select-arrow { width: 7px; height: 7px; font-size: 0; border: solid #96a8cf; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); right: 14px; }
 .ngc-count { display: flex; align-items: baseline; gap: 5px; margin-left: auto; padding: 0 16px; color: var(--ng-muted); font-size: 13px; }
 .ngc-count strong { color: var(--ng-text); font: 600 17px var(--ng-font-display); }

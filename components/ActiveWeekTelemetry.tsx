@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchPanel, usePanelRevision, invalidatePanels } from "@/lib/panel-cache";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { detectLapCorners } from "@/lib/lap-corners";
 import { trackUiEvent } from "@/lib/track-ui-event";
@@ -153,11 +155,12 @@ export default function ActiveWeekTelemetry({
 
   useEffect(() => { setGapCache(readGapCache()); }, []);
 
+  const revision = usePanelRevision();
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
-    fetch("/api/telemetry/active-week")
+    fetchPanel("/api/telemetry/active-week")
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.message ?? "Erro ao carregar telemetria");
@@ -171,7 +174,7 @@ export default function ActiveWeekTelemetry({
       .catch((reason) => active && setError(reason instanceof Error ? reason.message : String(reason)))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
-  }, [retryCount, embedded]);
+  }, [revision, retryCount, embedded]);
 
   const ranked = useMemo(() => rankContexts(data?.combinations ?? []), [data]);
 
@@ -239,7 +242,7 @@ export default function ActiveWeekTelemetry({
     setReferenceMessageError(false);
     if (!selected) return () => { active = false; };
     setReferenceLoading(true);
-    fetch(`/api/telemetry/reference?carId=${selected.car.id}&trackId=${selected.track.id}`)
+    fetchPanel(`/api/telemetry/reference?carId=${selected.car.id}&trackId=${selected.track.id}`)
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.message ?? "Erro ao carregar referência");
@@ -322,6 +325,7 @@ export default function ActiveWeekTelemetry({
       const response = await fetch("/api/telemetry/reference", { method: "POST", body: form });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message ?? "Erro no envio da referência");
+      invalidatePanels();
       const parsedReference = parseTelemetryCsv(result.reference.csv);
       if (isSf23(selected.car.name) && traceUsesOvertake(parsedReference)) throw new Error("A referência armazenada usa P2P/Overtake. Escolha uma volta sem esse recurso.");
       setReference(result.reference);

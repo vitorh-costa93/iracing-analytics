@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { fetchPanel, peekPanel, usePanelRevision } from "@/lib/panel-cache";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, MapPin, CarFront, Flag } from "lucide-react";
 import { Panel, SelectPill, SkeletonPanel, StatePanel } from "@/components/ui";
 import SectionPopup from "@/components/telemetry/SectionPopup";
@@ -71,27 +72,29 @@ function loadTrace(lapId: string) {
     const response = await fetch(`/api/garage61/laps/${encodeURIComponent(lapId)}/telemetry`);
     const text = await response.text();
     if (!response.ok) {
-      traceCache.delete(lapId);
       throw new Error("A telemetria da volta mais rápida de um dos carros ainda não foi enviada pelo RacingAnalyticsAgent.");
     }
     return parseTelemetryCsv(text);
   })();
+  if (traceCache.size >= 8) traceCache.delete(traceCache.keys().next().value!);
   traceCache.set(lapId, promise);
+  void promise.catch(() => { if (traceCache.get(lapId) === promise) traceCache.delete(lapId); });
   return promise;
 }
 
 export default function CarCompareView() {
+  const revision = usePanelRevision();
+
   const [category, setCategory] = useState<Category>("gt3");
-  const [season, setSeason] = useState("auto");
+  const [initial] = useState(() => peekPanel<ListPayload>("/api/telemetry/car-comparison?category=gt3&initial=1"));
+  const [season, setSeason] = useState(initial?.selectedSeasonId ?? "auto");
   const [week, setWeek] = useState("all");
-  // Reutiliza a lista automática também pela temporada resolvida.
-  const [lists, setLists] = useState<Record<string, ListPayload>>({});
-  const initial = useRef<ComparisonPayload | null>(null);
-  const inflight = useRef<Map<string, Promise<ListPayload>>>(new Map());
-  const [trackId, setTrackId] = useState<number | null>(null);
-  const [data, setData] = useState<ComparisonPayload | null>(null);
+  const [selection, setSelection] = useState(() => ({
+    revision, key: `gt3|${initial?.selectedSeasonId ?? "auto"}`, value: initial,
+  }));
+  const [trackId, setTrackId] = useState<number | null>(initial?.tracks[0]?.trackId ?? null);
+  const [detail, setDetail] = useState<{ url: string; value: ComparisonPayload } | null>(null);
   const [loadingList, setLoadingList] = useState(true);
-  const [loadingData, setLoadingData] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [carAId, setCarAId] = useState<number | null>(null);
   const [carBId, setCarBId] = useState<number | null>(null);
@@ -101,87 +104,77 @@ export default function CarCompareView() {
   const [hoveredGapSectionId, setHoveredGapSectionId] = useState<string | null>(null);
 
   const listKey = `${category}|${season}`;
-  const list = lists[listKey] ?? null;
-  // Temporadas da classe mesmo enquanto a lista de outra temporada ainda carrega (o seletor não some).
-  const seasonsSource = list ?? lists[`${category}|auto`] ?? null;
-
-  const fetchList = useCallback((cat: Category, seasonParam: string): Promise<ListPayload> => {
-    const key = `${cat}|${seasonParam}`;
-    const pending = inflight.current.get(key);
-    if (pending) return pending;
-    const request = fetch(`/api/telemetry/car-comparison?category=${cat}${seasonParam !== "auto" ? `&season=${seasonParam}` : "&initial=1"}`)
-      .then((response) => response.json())
-      .then((result: ListPayload) => {
-        if (result.status !== "ok" && result.status !== "partial") throw new Error(result.message ?? "Erro ao buscar temporadas e pistas");
-        setLists((previous) => ({ ...previous, [key]: result, ...(seasonParam === "auto" && result.selectedSeasonId ? { [`${cat}|${result.selectedSeasonId}`]: result } : {}) }));
-        return result;
-      })
-      .finally(() => { inflight.current.delete(key); });
-    inflight.current.set(key, request);
-    return request;
-  }, []);
+  const list = selection.revision === revision && selection.key === listKey ? selection.value : null;
+  const seasonsSource = list ?? (selection.key.startsWith(category + "|") ? selection.value : null);
 
   useEffect(() => {
     let active = true;
     const apply = (result: ListPayload) => {
       if (!active) return;
-      if (season === "auto" && result.initial) initial.current = result.initial;
       if (season === "auto" && result.selectedSeasonId) setSeason(result.selectedSeasonId);
       setTrackId((current) => (current !== null && result.tracks.some((track) => track.trackId === current) ? current : result.tracks[0]?.trackId ?? null));
     };
     setError(null);
     if (list) { setLoadingList(false); apply(list); return () => { active = false; }; }
     setLoadingList(true);
-    fetchList(category, season)
-      .then(apply)
+    fetchPanel(`/api/telemetry/car-comparison?category=${category}${season !== "auto" ? `&season=${season}` : "&initial=1"}`)
+      .then(response => response.json())
+      .then((result: ListPayload) => {
+        if (!active) return;
+        if (result.status !== "ok" && result.status !== "partial") throw new Error(result.message ?? "Erro ao buscar temporadas e pistas");
+        const resolved = season === "auto" ? result.selectedSeasonId ?? season : season;
+        setSelection({ revision, key: `${category}|${resolved}`, value: result });
+        apply(result);
+      })
       .catch((reason) => active && setError(reason instanceof Error ? reason.message : String(reason)))
       .finally(() => active && setLoadingList(false));
     return () => { active = false; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [category, season, list, fetchList]);
+  }, [category, season, list, revision]);
 
   function changeCategory(next: Category) {
     if (next === category) return;
-    const cached = lists[`${next}|auto`] ?? null;
+    const cached = peekPanel<ListPayload>(`/api/telemetry/car-comparison?category=${next}&initial=1`);
+    setSelection({ revision, key: `${next}|${cached?.selectedSeasonId ?? "auto"}`, value: cached });
     setCategory(next);
     // Limpa já o que era da classe antiga; com a lista em cache, escolhe a temporada/pista sincronicamente.
     setSeason(cached?.selectedSeasonId ?? "auto");
     setTrackId(cached?.tracks[0]?.trackId ?? null);
     setWeek("all");
-    setData(null);
+    setDetail(null);
     setCarAId(null);
     setCarBId(null);
     setOpenId(null);
   }
 
-  useEffect(() => { setWeek("all"); }, [trackId, season]);
-
+  const detailUrl = trackId !== null && list?.tracks.some(track => track.trackId === trackId)
+    ? `/api/telemetry/car-comparison?trackId=${trackId}&category=${category}&compact=1${season !== "auto" ? `&season=${season}` : ""}${week !== "all" ? `&week=${week}` : ""}` : null;
+  const cachedDetail = useMemo(() => {
+    if (!detailUrl) return null;
+    const ready = list?.initial;
+    if (ready && ready.track?.id === trackId && ready.selectedSeasonId === season && week === "all") return ready;
+    return peekPanel<ComparisonPayload>(detailUrl);
+  }, [detailUrl, list, trackId, season, week]);
+  const data = detail?.url === detailUrl ? detail.value : cachedDetail;
+  const loadingData = !!detailUrl && !data && !error;
   useEffect(() => {
-    setData(null);
     setCarAId(null);
     setCarBId(null);
     setOpenId(null);
-    if (trackId === null) return;
-    const ready = initial.current;
-    initial.current = null;
-    if (ready?.track?.id === trackId && week === "all" && ready.selectedSeasonId === season) {
-      setData(ready);
-      setLoadingData(false);
-      return;
-    }
+    setDetail(null);
+    if (!detailUrl) return;
+    setError(null);
+    if (cachedDetail) return;
     let active = true;
-    setLoadingData(true);
-    fetch(`/api/telemetry/car-comparison?trackId=${trackId}&category=${category}&compact=1${season !== "auto" ? `&season=${season}` : ""}${week !== "all" ? `&week=${week}` : ""}`)
-      .then((response) => response.json())
+    fetchPanel(detailUrl)
+      .then(response => response.json())
       .then((result: ComparisonPayload) => {
         if (!active) return;
         if (result.status !== "ok" && result.status !== "partial") throw new Error(result.message ?? "Erro ao comparar carros");
-        setData(result);
+        setDetail({ url: detailUrl, value: result });
       })
-      .catch((reason) => active && setError(reason instanceof Error ? reason.message : String(reason)))
-      .finally(() => active && setLoadingData(false));
+      .catch((reason) => active && setError(reason instanceof Error ? reason.message : String(reason)));
     return () => { active = false; };
-  }, [trackId, category, season, week]);
+  }, [detailUrl, cachedDetail]);
 
   const cars = useMemo(() => data?.cars ?? [], [data]);
   // Padrão: os dois carros mais rápidos (cars[] já vem ordenado por melhor volta) -- livremente
@@ -225,6 +218,7 @@ export default function CarCompareView() {
 
   if (loadingList && !seasonsSource) return <SkeletonPanel cards={2} rows={4} label="Buscando temporadas e pistas onde você andou com mais de um carro…" />;
 
+  if (!list && error) return <StatePanel tone="error" title="Erro ao buscar pistas" description={error} />;
   const seasonValue = season === "auto" ? seasonsSource?.selectedSeasonId ?? "all" : season;
   const seasonOptions = [...(seasonsSource?.seasons ?? []).map((item) => ({ value: item.seasonId, label: item.seasonName })), { value: "all", label: "Todas as temporadas" }];
   const trackOptions = (list?.tracks ?? []).map((track) => ({ value: String(track.trackId), label: `${track.trackName}${track.trackVariant ? ` (${track.trackVariant})` : ""}` }));
@@ -263,11 +257,11 @@ export default function CarCompareView() {
     <div className="ngc-screen">
       <div className="ngc-toolbar">
         <div className="ngc-filter"><CalendarDays size={17} aria-hidden /><span>Temporada</span>
-          <SelectPill ariaLabel="Temporada" value={seasonValue} options={seasonOptions} onChange={(value) => setSeason(value)} />
+          <SelectPill ariaLabel="Temporada" value={seasonValue} options={seasonOptions} onChange={(value) => { setSeason(value); setWeek("all"); }} />
         </div>
         <div className="ngc-filter"><MapPin size={17} aria-hidden /><span>Pista</span>
           <SelectPill ariaLabel="Pista" value={trackId !== null ? String(trackId) : ""} disabled={!trackOptions.length}
-          options={trackOptions.length ? trackOptions : [{ value: "", label: "Nenhuma pista com 2 carros" }]} onChange={(value) => setTrackId(Number(value))} />
+          options={trackOptions.length ? trackOptions : [{ value: "", label: "Nenhuma pista com 2 carros" }]} onChange={(value) => { setTrackId(Number(value)); setWeek("all"); }} />
         </div>
         <div className="ngc-filter"><CarFront size={17} aria-hidden /><span>Classe</span>
           <SelectPill ariaLabel="Classe" value={category} options={CLASS_OPTIONS} onChange={changeCategory} />
@@ -284,12 +278,12 @@ export default function CarCompareView() {
       {(list?.status === "partial" || data?.status === "partial") && (
         <div className="ngt-state" role="status">{list?.status === "partial" ? list.message : data?.message}</div>
       )}
-      {!trackOptions.length && list?.status === "partial" ? null : !trackOptions.length ? (
+      {!list ? <SkeletonPanel cards={2} rows={4} label="Buscando pistas…" /> : !trackOptions.length && list?.status === "partial" ? null : !trackOptions.length ? (
         <StatePanel
           tone="empty"
           title={`Nenhuma pista com dois carros de ${category === "gtp" ? "GTP" : "GT3"}`}
           description={seasonValue !== "all" ? "Ainda não há voltas válidas com dois carros nesta temporada." : "Ainda não há voltas válidas com dois carros."}
-          action={seasonValue !== "all" ? <button type="button" className="ng-button" onClick={() => setSeason("all")}>Ver todas as temporadas</button> : undefined}
+          action={seasonValue !== "all" ? <button type="button" className="ng-button" onClick={() => { setSeason("all"); setWeek("all"); }}>Ver todas as temporadas</button> : undefined}
         />
       ) : loadingData ? (
         <SkeletonPanel cards={3} rows={5} label="Separando as voltas plausíveis de cada carro e conferindo o GPS…" />

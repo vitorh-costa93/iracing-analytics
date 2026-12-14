@@ -8,7 +8,7 @@ const latest = (runs: SyncRun[], types: string[], completed = false) => runs.fin
 export async function GET() {
   try {
     const todayUtc = new Date().toISOString().slice(0, 10);
-    const [runsResult, resultsResult, lapsResult, setupsResult, driverResult, agentDeviceResult, agentUsageResult] = await Promise.all([
+    const [runsResult, resultsResult, lapsResult, setupsResult, driverResult, agentDeviceResult, agentUsageResult, referenceResult] = await Promise.all([
       supabaseAdmin.from("sync_runs").select("sync_type,status,started_at,finished_at,error_message").order("started_at", { ascending: false }).limit(50),
       supabaseAdmin.from("race_results").select("imported_at").order("imported_at", { ascending: false }).limit(1).maybeSingle(),
       supabaseAdmin.from("laps").select("created_at").order("created_at", { ascending: false }).limit(1).maybeSingle(),
@@ -16,6 +16,7 @@ export async function GET() {
       supabaseAdmin.from("drivers").select("name, platform_driver_id").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
       supabaseAdmin.from("agent_devices").select("last_seen_at,enabled").eq("enabled", true).order("last_seen_at", { ascending: false }).limit(1).maybeSingle(),
       supabaseAdmin.from("agent_usage").select("requests,bytes").eq("day", todayUtc).maybeSingle(),
+      supabaseAdmin.from("telemetry_references").select("uploaded_at").order("uploaded_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
     if (runsResult.error) throw runsResult.error;
     if (resultsResult.error) throw resultsResult.error;
@@ -58,6 +59,7 @@ export async function GET() {
         recentError: recentFailure ? { at: recentFailure.started_at, message: recentFailure.error_message } : null,
       },
       irstats: { lastImportAt: resultsResult.data?.imported_at ?? null },
+      references: { lastImportAt: referenceResult.data?.uploaded_at ?? null },
       setups: { lastImportAt: setupsResult.data?.created_at ?? null },
     } }, { sMaxAge: 30, swr: 60, tags: [CACHE_TAGS.syncStatus] });
   } catch (error) {
