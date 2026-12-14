@@ -1,5 +1,6 @@
 "use client";
 
+import { Gauge } from "lucide-react";
 import { fetchPanel, usePanelRevision } from "@/lib/panel-cache";
 
 import { useEffect, useMemo, useState } from "react";
@@ -134,7 +135,7 @@ export default function TrainingPlan() {
         <Panel kicker={selected ? "VOLTA IDEAL · " + selected.trackName.toUpperCase() : "VOLTA IDEAL"} title="Sua melhor volta contra a soma dos melhores setores"
           subtitle={selected?.ideal ? "Melhor volta " + formatLap(selected.ideal.bestLapTime) + " · ideal " + formatLap(selected.ideal.idealTime) + " · cerca de " + pt(selected.ideal.gap, 2) + " s de diferença. Largura proporcional ao tempo do setor; cor pela perda."
             : "Soma dos melhores setores nas voltas limpas mais rápidas, contra a melhor volta."}
-          actions={contexts.length > 1 ? <SelectPill ariaLabel="Contexto da volta ideal" value={selected?.key ?? ""}
+          actions={contexts.length > 1 ? <SelectPill icon={Gauge} ariaLabel="Contexto da volta ideal" label="Volta ideal" value={selected?.key ?? ""}
             options={contexts.map((context) => ({ value: context.key, label: context.trackName + " · " + context.car }))} onChange={setContextKey} /> : undefined}>
           {!selected ? <p className="ngt-plan-line">Nenhum contexto com voltas nesta season.</p>
             : !selected.ideal ? <p className="ngt-plan-line">{selected.trackName} · {selected.car}: só {selected.cleanLapsFound} {selected.cleanLapsFound === 1 ? "volta limpa" : "voltas limpas"} com setores nesta season (mínimo 5).</p>

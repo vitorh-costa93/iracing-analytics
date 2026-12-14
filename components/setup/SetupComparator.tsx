@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidersHorizontal } from "lucide-react";
 import { Panel, SelectPill } from "@/components/ui";
 import { setupDisplayName, setupSourceLabel } from "@/lib/setup-names";
 import type { CompareResult, SetupUpload } from "./types";
@@ -23,11 +24,9 @@ export function SetupComparator({ setups, baseId, comparisonId, onBase, onCompar
   const settable = result ? result.changes.filter((change) => change.settable).length : 0;
   return (
     <Panel as="section" className="ngs-compare" kicker="COMPARAR DOIS SETUPS" title="Escolha dois e eu explico a diferença" subtitle="Sem jargão: o que cada setup faz no carro e quando usar cada um">
-      <div className="ngs-compare-controls">
-        <span className="ng-field-label">Setup A</span>
-        <SelectPill ariaLabel="Setup A" options={options} value={baseId} onChange={onBase} className="ngs-compare-select" />
-        <span className="ng-field-label">Setup B</span>
-        <SelectPill ariaLabel="Setup B" options={options} value={comparisonId} onChange={onComparison} className="ngs-compare-select" />
+      <div className="ngs-compare-controls ng-filter-bar">
+        <SelectPill icon={SlidersHorizontal} ariaLabel="Setup A" options={options} value={baseId} onChange={onBase} className="ngs-compare-select" />
+        <SelectPill icon={SlidersHorizontal} ariaLabel="Setup B" options={options} value={comparisonId} onChange={onComparison} className="ngs-compare-select" />
         <button type="button" className="ng-button ngs-run" disabled={!canRun} onClick={onRun}>{running ? "Analisando…" : "Rodar análise completa"}</button>
         <div className="ngs-grow" />
         {result && <span className="ngs-compare-count">{settable} {settable === 1 ? "parâmetro com efeito prático difere" : "parâmetros com efeito prático diferem"}</span>}

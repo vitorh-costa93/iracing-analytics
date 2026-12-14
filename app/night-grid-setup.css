@@ -7,10 +7,8 @@
 
 /* Seletores do topo */
 .ngs-selectors { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.ngs-selector-label { font-size: var(--text-sm); color: var(--ng-soft); white-space: nowrap; }
-.ngs-selector-gap { margin-left: 8px; }
-.ngs-select-context select { max-width: 460px; text-overflow: ellipsis; }
-.ngs-select-setup select { max-width: 360px; text-overflow: ellipsis; }
+.ngs-select-context { width: min(460px, 100%); }
+.ngs-select-setup { width: min(360px, 100%); }
 
 .ngs-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--ng-tooltip-border); border-radius: var(--ng-radius-control); background: var(--ng-card); color: var(--ng-text-2); font-size: 13px; }
 .ngs-banner[data-tone="loss"] { border-color: var(--ng-loss); }
@@ -96,7 +94,7 @@
 
 /* Comparar dois setups */
 .ngs-compare-controls { display: flex; gap: var(--space-3); align-items: center; margin-top: 6px; flex-wrap: wrap; }
-.ngs-compare-select select { max-width: 320px; text-overflow: ellipsis; }
+.ngs-compare-select { width: min(320px, 100%); }
 .ngs-run { height: 34px; }
 .ngs-compare-count { font-size: var(--text-sm); color: var(--ng-soft); }
 .ngs-note { font-size: var(--text-base); color: var(--ng-soft); margin-top: 8px; }
@@ -148,7 +146,6 @@
   .ngs-extras-body { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  .ngs-selector-gap { margin-left: 0; }
   .ngs-selectors .ng-select, .ngs-selectors .ng-select select { max-width: 100%; }
   .ngs-chat { height: 600px; padding: 14px; }
   .ngs-bubble, .ngs-bubble-wrap { max-width: 94%; }

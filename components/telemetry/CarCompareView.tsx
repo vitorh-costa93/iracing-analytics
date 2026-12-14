@@ -255,22 +255,14 @@ export default function CarCompareView() {
 
   return (
     <div className="ngc-screen">
-      <div className="ngc-toolbar">
-        <div className="ngc-filter"><CalendarDays size={17} aria-hidden /><span>Temporada</span>
-          <SelectPill ariaLabel="Temporada" value={seasonValue} options={seasonOptions} onChange={(value) => { setSeason(value); setWeek("all"); }} />
-        </div>
-        <div className="ngc-filter"><MapPin size={17} aria-hidden /><span>Pista</span>
-          <SelectPill ariaLabel="Pista" value={trackId !== null ? String(trackId) : ""} disabled={!trackOptions.length}
+      <div className="ngc-toolbar ng-filter-bar">
+        <SelectPill icon={CalendarDays} ariaLabel="Temporada" value={seasonValue} options={seasonOptions} onChange={(value) => { setSeason(value); setWeek("all"); }} />
+        <SelectPill icon={MapPin} ariaLabel="Pista" value={trackId !== null ? String(trackId) : ""} disabled={!trackOptions.length}
           options={trackOptions.length ? trackOptions : [{ value: "", label: "Nenhuma pista com 2 carros" }]} onChange={(value) => { setTrackId(Number(value)); setWeek("all"); }} />
-        </div>
-        <div className="ngc-filter"><CarFront size={17} aria-hidden /><span>Classe</span>
-          <SelectPill ariaLabel="Classe" value={category} options={CLASS_OPTIONS} onChange={changeCategory} />
-        </div>
+        <SelectPill icon={CarFront} ariaLabel="Classe" value={category} options={CLASS_OPTIONS} onChange={changeCategory} />
         {!!data?.weeks && data.weeks.length > 0 && (
-          <div className="ngc-filter"><Flag size={17} aria-hidden /><span>Semana</span>
-          <SelectPill ariaLabel="Semana" value={week} onChange={setWeek}
+          <SelectPill icon={Flag} ariaLabel="Semana" value={week} onChange={setWeek}
             options={[{ value: "all", label: "Todas as semanas" }, ...data.weeks.map((item) => ({ value: String(item.weekNumber), label: `Semana ${item.weekNumber} · ${item.lapCount} voltas` }))]} />
-        </div>
         )}
         {cars.length > 0 && <div className="ngc-count" title="Voltas plausíveis agrupadas por tempo"><strong>{cars.length}</strong> carros <span>·</span> <strong>{data?.plausibleLapCount ?? 0}</strong> voltas plausíveis</div>}
       </div>
@@ -389,9 +381,9 @@ export default function CarCompareView() {
             <Panel kicker="Curva a curva" title={`${carA.carName} × ${carB.carName}`}
               subtitle="O mesmo curva a curva do Telemetry Lab, agora entre os dois carros escolhidos abaixo. Sequências são analisadas juntas."
               actions={
-                <div className="ngc-pair-picker">
-                  <SelectPill ariaLabel="Carro A" label="Carro A" value={carA ? String(carA.carId) : ""} options={carOptions} onChange={(value) => setCarAId(Number(value))} />
-                  <SelectPill ariaLabel="Carro B" label="Carro B" value={carB ? String(carB.carId) : ""} options={carOptions.filter((option) => option.value !== String(carA?.carId))} onChange={(value) => setCarBId(Number(value))} />
+                <div className="ngc-pair-picker ng-filter-bar">
+                  <SelectPill icon={CarFront} ariaLabel="Carro A" value={carA ? String(carA.carId) : ""} options={carOptions} onChange={(value) => setCarAId(Number(value))} />
+                  <SelectPill icon={CarFront} ariaLabel="Carro B" value={carB ? String(carB.carId) : ""} options={carOptions.filter((option) => option.value !== String(carA?.carId))} onChange={(value) => setCarBId(Number(value))} />
                   <span className="ngr-note">Clique num trecho para abrir a análise completa →</span>
                 </div>
               }>

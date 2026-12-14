@@ -1,5 +1,6 @@
 "use client";
 
+import { Trophy } from "lucide-react";
 import { fetchPanel, invalidatePanels, panelRevision, usePanelRevision } from "@/lib/panel-cache";
 import { useCallback, useEffect, useState } from "react";
 import "./night-grid-overview.css";
@@ -426,7 +427,7 @@ export default function Home() {
                 titleSize="md"
                 actions={
                   seriesOptions.length > 1 ? (
-                    <SelectPill ariaLabel="Filtrar por série" value={chartSeries} onChange={setChartSeries}
+                    <SelectPill icon={Trophy} ariaLabel="Filtrar por série" label="Série" value={chartSeries} onChange={setChartSeries}
                       options={[{ value: "all", label: `Todas as séries (${categoryRaces.length})` }, ...seriesOptions.map(([series, count]) => ({ value: series, label: `${series} (${count})` }))]} />
                   ) : undefined
                 }

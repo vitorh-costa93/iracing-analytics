@@ -1,5 +1,6 @@
 "use client";
 
+import { Flag } from "lucide-react";
 import { fetchPanel, usePanelRevision } from "@/lib/panel-cache";
 
 import { useEffect, useState } from "react";
@@ -134,8 +135,8 @@ export default function RaceDebriefView({ onOpenReference }: { onOpenReference?:
   return (
     <div className="ngr-screen" aria-busy={loading}>
       {error && <div className="ngt-state" data-tone="error">{error}<button type="button" className="ngt-link-button" onClick={() => setRetry((count) => count + 1)}>Tentar novamente</button></div>}
-      <div className="ngr-toolbar">
-        <SelectPill ariaLabel="Corrida" value={raceId ?? race.id} options={options} className="ngr-race-select"
+      <div className="ngr-toolbar ng-filter-bar">
+        <SelectPill icon={Flag} ariaLabel="Corrida" value={raceId ?? race.id} options={options} className="ngr-race-select"
           onChange={(value) => {
             setRaceId(value);
             if (typeof window !== "undefined") {

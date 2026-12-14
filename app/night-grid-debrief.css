@@ -24,7 +24,7 @@
 
 /* ------------------------------------------------------------------ Race Debrief: seletor */
 .ngr-toolbar { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.ngr-race-select select { max-width: min(520px, 70vw); }
+.ngr-race-select { width: min(520px, 100%); }
 .ngr-hint { font-size: var(--text-sm); color: var(--ng-soft); }
 .ngr-loading { font-size: var(--text-sm); color: var(--ng-soft); }
 
@@ -130,40 +130,21 @@
 .ngr-discard span:last-child { color: var(--ng-muted); text-align: right; }
 
 /* ------------------------------------------------------------------ Comparação de carros */
-.ng-deep-tabs.ng-segmented { padding: 4px; border: 0; border-radius: 13px; background: #10182c; }
-.ng-deep-tabs .ng-segmented-thumb { top: 4px; height: calc(100% - 8px); border-radius: 10px; background: #29395d; box-shadow: none; }
-.ng-deep-tabs button { height: 33px; border-radius: 10px; text-decoration: none; }
-.ngc-toolbar {
-  display: flex; gap: 5px; align-items: center; flex-wrap: wrap; padding: 6px;
-  background: linear-gradient(105deg, #151f38, #0e162b 78%); border-radius: 16px;
-  box-shadow: inset 0 1px 0 #ffffff0d;
-}
-.ngc-filter { position: relative; min-width: 0; border-radius: 11px; flex: 0 1 176px; }
-.ngc-filter:nth-child(2) { flex: 1 1 300px; max-width: 435px; }
-.ngc-filter:nth-child(3) { flex-basis: 152px; }
-.ngc-filter:nth-child(4) { flex-basis: 206px; }
-.ngc-filter:hover, .ngc-filter:focus-within { background: #ffffff09; }
-.ngc-filter > svg, .ngc-filter > span:first-of-type { position: absolute; pointer-events: none; }
-.ngc-filter > svg { color: #80a9ef; top: 18px; left: 13px; }
-.ngc-filter > span:first-of-type { left: 40px; top: 7px; color: #a0afd0; font: 600 10px/14px var(--ng-font-body); text-transform: uppercase; letter-spacing: .11em; }
-.ngc-filter .ng-select { display: flex; width: 100%; }
-.ngc-filter .ng-select select { width: 100%; min-width: 0; height: 54px; background: transparent; box-shadow: none; padding: 17px 29px 0 40px; font-size: 14px; font-weight: 500; text-overflow: ellipsis; border: 0; border-radius: 11px; }
-.ngc-filter .ng-select-arrow { width: 7px; height: 7px; font-size: 0; border: solid #96a8cf; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); right: 14px; }
+.ngc-toolbar .ng-filter { flex: 0 1 176px; }
+.ngc-toolbar .ng-filter:nth-child(2) { flex: 1 1 300px; max-width: 435px; }
+.ngc-toolbar .ng-filter:nth-child(3) { flex-basis: 152px; }
+.ngc-toolbar .ng-filter:nth-child(4) { flex-basis: 206px; }
 .ngc-count { display: flex; align-items: baseline; gap: 5px; margin-left: auto; padding: 0 16px; color: var(--ng-muted); font-size: 13px; }
 .ngc-count strong { color: var(--ng-text); font: 600 17px var(--ng-font-display); }
 .ngc-count span { margin: 0 4px; }
 @media (max-width: 1080px) {
-  .ngc-toolbar { display: grid; grid-template-columns: 1fr 1.65fr .9fr 1.25fr; }
+  .ngc-toolbar.ng-filter-bar { display: grid; grid-template-columns: 1fr 1.65fr .9fr 1.25fr; }
   .ngc-count { grid-column: 1 / -1; padding: 2px 12px 6px; }
 }
 @media (max-width: 760px) {
-  .ngc-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .ngc-filter:nth-child(2), .ngc-filter:nth-child(4) { grid-column: 1 / -1; max-width: none; }
-  .ngc-filter:nth-child(2) { grid-row: 1; }
-  .ngc-filter > svg { left: 6px; }
-  .ngc-filter > span:first-of-type { left: 29px; }
-  .ngc-filter .ng-select select { padding-left: 29px; padding-right: 17px; font-size: 13px; }
-  .ngc-filter .ng-select-arrow { right: 7px; }
+  .ngc-toolbar.ng-filter-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ngc-toolbar .ng-filter:nth-child(2), .ngc-toolbar .ng-filter:nth-child(4) { grid-column: 1 / -1; max-width: none; }
+  .ngc-toolbar .ng-filter:nth-child(2) { grid-row: 1; }
   .ng-deep-tabs button { padding: 0 8px; font-size: 12px; }
 }
 .ngc-top { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-4); align-items: start; }

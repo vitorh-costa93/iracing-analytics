@@ -1,5 +1,7 @@
 # Racing Analytics — contexto do projeto
 
+14/12/2026 — Filtros da Visão Geral, Deep Dive e Setup Lab, inclusive painéis internos, compartilham SelectPill com ícone, rótulo visível e select nativo. O estilo comum está em app/night-grid-filters.css. Grupos de botões preservam a troca direta de opção. Abaixo de 1551 px o cabeçalho mantém o avatar e oculta o nome para caber na janela.
+
 14/12/2026 — Deep Dive usa destaque sem sublinhado e filtros responsivos com rótulos. A abertura da comparação consulta a lista e inclui os dados compactos da primeira pista quando disponíveis no cache compartilhado. Em falta, os filtros aparecem antes do cálculo. Os traços individuais continuam separados e sob demanda.
 
 11/12/2026 — A preparação após publicação e após escritas usa a lista compartilhada de cinco rotas de metadados. A varredura de comparações, relatórios e debriefs consumia leituras de telemetria em segundo plano. Comparação sob demanda indica bloqueio diário sem persistir respostas parciais e exibe o filtro mesmo com uma única semana.

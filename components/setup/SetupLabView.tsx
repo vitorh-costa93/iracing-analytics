@@ -1,9 +1,9 @@
 "use client";
 
+import { MapPin, SlidersHorizontal, Sparkles } from "lucide-react";
 import { fetchPanel, invalidatePanels, panelRevision, peekPanel, usePanelRevision } from "@/lib/panel-cache";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
 import { Chip, PageTitle, SelectPill } from "@/components/ui";
 import { latestProposal } from "@/lib/engineer-proposal";
 import { setupDisplayName } from "@/lib/setup-names";
@@ -264,11 +264,9 @@ export default function SetupLabView() {
           </div>
         )}
 
-        <div className="ngs-selectors">
-          <span className="ngs-selector-label">CARRO E PISTA</span>
-          <SelectPill ariaLabel="Carro e pista" options={contextOptions.length ? contextOptions : [{ value: "", label: "Carregando…" }]} value={contextKey} onChange={(value) => setContextKey(value)} className="ngs-select-context" />
-          <span className="ngs-selector-label ngs-selector-gap">SETUP ATIVO</span>
-          <SelectPill ariaLabel="Setup ativo" options={setupOptions} value={activeValue} onChange={(value) => setActiveValue(value)} disabled={!uploads.length} className="ngs-select-setup" />
+        <div className="ngs-selectors ng-filter-bar">
+          <SelectPill icon={MapPin} ariaLabel="Carro e pista" options={contextOptions.length ? contextOptions : [{ value: "", label: "Carregando…" }]} value={contextKey} onChange={(value) => setContextKey(value)} className="ngs-select-context" />
+          <SelectPill icon={SlidersHorizontal} ariaLabel="Setup ativo" options={setupOptions} value={activeValue} onChange={(value) => setActiveValue(value)} disabled={!uploads.length} className="ngs-select-setup" />
           <div className="ngs-grow" />
           {selected && <Chip>{conversation.length ? "conversa salva" : "conversa nova"} · {seasonShort || "season atual"} · {brand} · {selected.track.name}</Chip>}
           <button type="button" className="ngsa-trigger" onClick={() => setAssistantOpen(true)}>

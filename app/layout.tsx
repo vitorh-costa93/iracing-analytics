@@ -5,6 +5,7 @@ import "./night-grid.css";
 import "./night-grid-transitions.css";
 import "./night-grid-mobile.css";
 import "./night-grid-glass.css";
+import "./night-grid-filters.css";
 
 // Night Grid (redesign opção B): Chakra Petch para títulos e números, IBM Plex Sans para texto --
 // mesmos pesos que o mockup carrega (docs/redesign-mockup/*.dc.html). Só estas duas fontes são carregadas.

@@ -1,5 +1,6 @@
 "use client";
 
+import { CalendarDays } from "lucide-react";
 import { fetchPanel, usePanelRevision } from "@/lib/panel-cache";
 
 import { useEffect, useState, useRef } from "react";
@@ -219,10 +220,10 @@ function RivalsTab({ initial }: { initial: Category }) {
   const { data, error, loading, reload } = useFetch<RivalsSummary & { status: "ok"; truncated: boolean }>(`/api/telemetry/race-field?view=rivals&category=${category}&weeks=${weeks}`);
   return (
     <>
-      <div className="ngr-toolbar">
+      <div className="ngr-toolbar ng-filter-bar">
         <SegmentedControl ariaLabel="Categoria dos rivais" value={category} onChange={(value) => { setCategory(value); setOpen(null); }}
           options={(Object.keys(CATEGORY_LABEL) as Category[]).map((value) => ({ value, label: CATEGORY_LABEL[value] }))} />
-        <SelectPill ariaLabel="Janela de tempo" value={String(weeks)} options={WEEK_OPTIONS.map((w) => ({ value: String(w), label: `últimas ${w} semanas` }))} onChange={(value) => { setWeeks(Number(value)); setOpen(null); }} />
+        <SelectPill icon={CalendarDays} ariaLabel="Janela de tempo" value={String(weeks)} options={WEEK_OPTIONS.map((w) => ({ value: String(w), label: `últimas ${w} semanas` }))} onChange={(value) => { setWeeks(Number(value)); setOpen(null); }} />
         <span className="ngr-note">mínimo de 3 encontros na mesma classe · pilotos identificados pelo nome do iRacing</span>
         {loading && <span className="ngr-loading">carregando…</span>}
       </div>

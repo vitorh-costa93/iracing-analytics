@@ -1,5 +1,6 @@
 "use client";
 
+import { MapPin } from "lucide-react";
 import { fetchPanel, usePanelRevision, invalidatePanels } from "@/lib/panel-cache";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -431,7 +432,7 @@ export default function ActiveWeekTelemetry({
           )}
           {badgeContexts.length > 1 && selected && (
             <SelectPill
-              ariaLabel="Sessão no contexto"
+              icon={MapPin} ariaLabel="Sessão no contexto" label="Carro e pista"
               value={selected.key}
               options={badgeContexts.map((item) => ({ value: item.key, label: `${item.track.name} · ${item.car.name}` }))}
               onChange={(key) => { const item = badgeContexts.find((entry) => entry.key === key); if (item) selectContext(item); }}
@@ -441,7 +442,7 @@ export default function ActiveWeekTelemetry({
       ) : ranked.length > 3 && (
         <div className="ngt-more-contexts">
           <span>{data?.week ? `${data.week.seasonName} · ${weekLabel(data.week.number)} · ${ranked.length} contextos com atividade` : `${ranked.length} contextos com atividade`}</span>
-          <SelectPill ariaLabel="Outros contextos da semana" value={selectedKey}
+          <SelectPill icon={MapPin} ariaLabel="Outros contextos da semana" label="Carro e pista" value={selectedKey}
             options={ranked.map((item) => ({ value: item.key, label: `${item.track.name} · ${item.car.name}` }))}
             onChange={(key) => { const item = ranked.find((entry) => entry.key === key); if (item) selectContext(item); }} />
         </div>

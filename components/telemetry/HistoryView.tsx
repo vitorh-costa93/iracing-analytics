@@ -1,5 +1,6 @@
 "use client";
 
+import { CalendarDays } from "lucide-react";
 import { fetchPanel, usePanelRevision } from "@/lib/panel-cache";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -173,7 +174,7 @@ export default function HistoryView() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
       <div className="ngo-perf-head">
-        <div className="ngo-perf-controls">
+        <div className="ngo-perf-controls ng-filter-bar">
           <SegmentedControl
             ariaLabel="Segmento histórico"
             value={segment}
@@ -209,7 +210,7 @@ export default function HistoryView() {
           )}
           {data.seasons.length > 0 && (
             <SelectPill
-              ariaLabel="Filtrar por season"
+              icon={CalendarDays} ariaLabel="Filtrar por season" label="Temporada"
               value={seasonId}
               onChange={setSeasonId}
               options={[

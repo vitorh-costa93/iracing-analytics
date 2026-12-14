@@ -15,14 +15,7 @@ body :is(.ng-header, .ng-bottom-nav) {
   background: linear-gradient(180deg, #ffffff0b, #ff354731);
   box-shadow: inset 0 1px #ffffff1a;
 }
-body :is(.ngr-toolbar, .ngs-selectors, .ngo-perf-controls) {
-  padding: 10px;
-  border: 1px solid #344369;
-  border-radius: 16px;
-  background: linear-gradient(145deg, #1e2b49, #11192f 65%);
-  box-shadow: var(--ng-glass-edge);
-}
-body :is(.ng-select select, .ng-segmented, .ng-cmd-trigger, .ngs-upload, .app-tabs-action, .ngs-ghost) {
+body :is(.ng-cmd-trigger, .ngs-upload, .app-tabs-action, .ngs-ghost) {
   background: var(--ng-glass-surface);
   border-color: var(--ng-glass-stroke);
   box-shadow: var(--ng-glass-edge);
@@ -47,20 +40,16 @@ body :is(.ng-bottom-nav a, [role="dialog"] button, .ngt-context, .ng-cmd-trigger
   outline-offset: 2px;
 }
 @media (hover: hover) {
-  body :is(.ng-select select, .ng-cmd-trigger, .ngs-ghost):enabled:hover { border-color: #829bcc; }
+  body :is(.ng-cmd-trigger, .ngs-ghost):enabled:hover { border-color: #829bcc; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ng-select select, .ng-cmd-trigger, .ngs-ghost { transition: border-color 160ms ease; }
+  .ng-cmd-trigger, .ngs-ghost { transition: border-color 160ms ease; }
 }
 @media (prefers-reduced-motion: reduce) {
   body :is(.ng-segmented-thumb, .ng-segmented button, .ng-nav a, .ng-bottom-nav-icon, [role="dialog"]) {
     transition: none;
     animation: none;
   }
-}
-@media (max-width: 760px) {
-  body :is(.ngr-toolbar, .ngs-selectors, .ngo-perf-controls) { padding: 8px; gap: 8px; flex-wrap: wrap; }
-  :is(.ngr-toolbar, .ngs-selectors, .ngo-perf-controls) .ng-select { min-width: 0; max-width: 100%; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   :root {
@@ -70,7 +59,7 @@ body :is(.ng-bottom-nav a, [role="dialog"] button, .ngt-context, .ng-cmd-trigger
     --ng-glass-stroke: currentColor;
   }
   body :is(.ng-header, .ng-bottom-nav, [role="dialog"], .insight-popup, .ngs-slash-menu,
-    .ng-sync-toast, .ng-kpi-tip, [role="tooltip"], .ngr-toolbar, .ngs-selectors, .ngo-perf-controls) {
+    .ng-sync-toast, .ng-kpi-tip, [role="tooltip"]) {
     background: var(--ng-header);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;

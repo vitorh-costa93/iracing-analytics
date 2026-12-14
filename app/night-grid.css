@@ -127,7 +127,7 @@ body { font-variant-numeric: tabular-nums; }
 .ng-sync-toast button { flex-shrink: 0; border: 0; background: transparent; color: var(--ng-muted); cursor: pointer; font-size: var(--text-base); padding: 0; }
 .ng-sync-toast button:hover { color: var(--ng-text); }
 
-@media (max-width: 1420px) {
+@media (max-width: 1550px) {
   .ng-driver-text { display: none; }
   .ng-driver { padding-left: 14px; }
 }

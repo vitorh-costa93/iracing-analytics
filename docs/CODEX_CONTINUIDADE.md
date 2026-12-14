@@ -1,5 +1,8 @@
 # Continuidade — iracing-analytics
 
+## Filtros compartilhados — 14/12/2026
+- SelectPill e night-grid-filters.css uniformizam as abas e os painéis internos. Build e 567 testes passaram, 1 ignorado. Cinco telas conferidas a 390 e 1440 px. Cache inalterado. Para investigar a troca de pista, separar custo de recalcular a telemetria e leitura de resultados prontos. Evitar aquecimento em massa.
+
 ## Deep Dive — 14/12/2026
 - Navegação sem sublinhado e filtros responsivos. TelemetryTabs abre a aba da URL diretamente. CarCompareView recebe o primeiro resultado do cache compartilhado junto à lista quando disponível. Publicado em PRD (0f17301), build aprovado, 567 testes passaram e 1 ignorado. Em 1440 e 390 px a abertura fez uma chamada de comparação em 1,13–2,82 s. Watkins Glen GT3 S13 mostrou 5 carros e 24 voltas plausíveis. Duas trocas de filtro levaram 0,17 s com CDN HIT e até 5,77 s com STALE. Acompanhar latência na revalidação sem ampliar orçamento de Storage.
 
