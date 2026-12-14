@@ -31,9 +31,9 @@ export async function GET(
   try {
     const { id } = await params;
 
-    const { data: lapRow } = await supabaseAdmin.from("laps").select("track_id,telemetry_path").eq("id", id).maybeSingle();
+    const { data: lapRow } = await supabaseAdmin.from("laps").select("track_id,telemetry_path,seasonId:garage61_payload->season->>id,startTime:garage61_payload->>startTime").eq("id", id).maybeSingle();
     if (lapRow?.telemetry_path) {
-      const text = await readTelemetryText(lapRow.telemetry_path);
+      const text = await readTelemetryText(lapRow.telemetry_path, "telemetry", undefined, undefined, lapRow);
       if (text) {
         return new NextResponse(text, { status: 200, headers: { ...IMMUTABLE_HEADERS, "X-Telemetry-Source": "storage" } });
       }

@@ -1,3 +1,4 @@
+import { currentTraceSeason, telemetryCalendar } from "@/lib/telemetry-calendar";
 import { CACHE_TAGS, cachedJson } from "@/lib/cache";
 import { withDurableCache } from "@/lib/durable-cache";
 import { NextResponse } from "next/server";
@@ -194,10 +195,15 @@ function brakeRepeatShare(sections: SelfSection[], trackLengthMeters: number | n
   return total >= 6 ? within / total : null;
 }
 
-async function loadReference(driverId: string, carId: number, trackId: number): Promise<Trace | null> {
-  const { data } = await supabaseAdmin.from("telemetry_references").select("storage_path").eq("driver_id", driverId).eq("car_id", carId).eq("track_id", trackId).order("uploaded_at", { ascending: false }).limit(1).maybeSingle();
-  if (!data?.storage_path) return null;
-  const csv = await readTelemetryText(data.storage_path, "telemetry-references");
+async function referenceFor(driverId: string, carId: number, trackId: number) {
+  const { data, error } = await supabaseAdmin.from("telemetry_references").select("storage_path,uploaded_at").eq("driver_id", driverId).eq("car_id", carId).eq("track_id", trackId).order("uploaded_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  return data?.storage_path ? data : null;
+}
+
+type Reference = Awaited<ReturnType<typeof referenceFor>>;
+async function loadReference(data: NonNullable<Reference>, onBlocked: () => void): Promise<Trace | null> {
+  const csv = await readTelemetryText(data.storage_path, "telemetry-references", data.uploaded_at, onBlocked);
   if (!csv) return null;
   try { return parseTelemetryCsv(csv, { maxPoints: Infinity }); } catch { return null; }
 }
@@ -209,7 +215,7 @@ async function loadReference(driverId: string, carId: number, trackId: number): 
  * abertura em composeDebrief, como o `winnerGap` da versão anterior (94c4d8d), para um reimport do
  * iRStats ou a correção de 2 dias da âncora de iRating aparecerem sem esperar o cache mudar.
  */
-async function buildAnalysis(driverId: string, race: RaceRow, session: SessionRow | undefined, raceLaps: RaceLapRow[]) {
+async function buildAnalysis(driverId: string, race: RaceRow, session: SessionRow | undefined, raceLaps: RaceLapRow[], source: Reference, onBlocked: () => void) {
   const trackRow = race.track_id ? await supabaseAdmin.from("tracks").select("name,variant").eq("id", race.track_id).maybeSingle() : { data: null };
   const classified = classifyRaceLaps(raceLaps);
   const clean = classified.kept;
@@ -229,7 +235,7 @@ async function buildAnalysis(driverId: string, race: RaceRow, session: SessionRo
   // resultado, por isso o Race Debrief "via" telemetria depois -- só não buscava por conta própria).
   const candidateLaps = clean.slice().sort((a, b) => a.lapTime - b.lapTime).slice(0, MAX_ANALYZED_LAPS);
   const traces = (await Promise.all(candidateLaps.map(async (lap) => {
-    const text = await readOrFetchTelemetryText(lap.id, race.track_id, lap.telemetryPath);
+    const text = await readOrFetchTelemetryText(lap.id, race.track_id, lap.telemetryPath, { startTime: race.raced_at }, onBlocked);
     if (!text) return null;
     try {
       const full = parseTelemetryCsv(text, { maxPoints: Infinity });
@@ -262,8 +268,8 @@ async function buildAnalysis(driverId: string, race: RaceRow, session: SessionRo
   // não desloca a mediana por trecho de forma relevante) para ficar na mesma unidade do `micro` geral.
   let reference: { gap: number; microPerLap: number | null } | null = null;
   let referenceTrace: Trace | null = null;
-  if (fastest && race.car_id && race.track_id) {
-    const refFull = await loadReference(driverId, race.car_id, race.track_id);
+  if (fastest && source) {
+    const refFull = await loadReference(source, onBlocked);
     if (refFull && coversLap(refFull)) {
       referenceTrace = decimate(refFull, ANALYSIS_POINTS);
       const comparison = compareLaps(fastest.trace, referenceTrace, fastest.lap.lapTime, corners);
@@ -367,7 +373,7 @@ async function handleGet(request: Request) {
     const driverId = await currentDriverId();
     const params = new URL(request.url).searchParams;
     const races = await loadRaces(driverId);
-    if (!races.length) return cachedJson({ status: "ok", races: [], selectedId: null, debrief: null, message: `Nenhuma corrida com pelo menos ${MIN_RACE_LAPS} voltas importada do iRStats ainda.` }, { sMaxAge: 60, tags: [CACHE_TAGS.results, CACHE_TAGS.laps] });
+    if (!races.length) return cachedJson({ status: "ok", races: [], selectedId: null, debrief: null, message: `Nenhuma corrida com pelo menos ${MIN_RACE_LAPS} voltas importada do iRStats ainda.` }, { sMaxAge: 60, tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef] });
     const sessionsByRace = await matchSessions(driverId, races);
     const allLaps = await loadRaceLaps(driverId, [...sessionsByRace.values()], races);
 
@@ -382,9 +388,11 @@ async function handleGet(request: Request) {
     const session = sessionsByRace.get(selected.id);
     const raceLaps = lapsOfSession(allLaps, session, selected);
     const key = `${CACHE_PREFIX}${selected.irstats_race_id}`;
-    const setKey = lapSetKey(raceLaps);
+    const source = selected.car_id && selected.track_id ? await referenceFor(driverId, selected.car_id, selected.track_id) : null;
+    const setKey = lapSetKey(raceLaps) + (source ? "|" + source.uploaded_at : "");
+    let blocked = false;
 
-    const memoryKey = `${key}|${CACHE_VERSION}|${setKey}`;
+    const memoryKey = `${driverId}|${key}|${CACHE_VERSION}|${setKey}`;
     let analysis = (memoryCache.get(memoryKey) as Analysis | undefined) ?? null;
     if (!analysis) {
       const { data: cached } = await supabaseAdmin.from("race_debriefs").select("session_id,payload").eq("driver_id", driverId).eq("rating_category", key).maybeSingle();
@@ -392,24 +400,33 @@ async function handleGet(request: Request) {
       if (payload && payload.version === CACHE_VERSION && payload.lapSetKey === setKey && Number(cached?.session_id ?? 0) === Number(session?.id ?? 0)) analysis = payload;
     }
     if (!analysis) {
-      const payload: Analysis = { ...(await buildAnalysis(driverId, selected, session, raceLaps)), lapSetKey: setKey };
+      const payload: Analysis = { ...(await buildAnalysis(driverId, selected, session, raceLaps, source, () => { blocked = true; })), lapSetKey: setKey };
       analysis = payload;
-      if (process.env.NODE_ENV === "production" && (session || raceLaps.length > 0)) {
+      if (!blocked && process.env.NODE_ENV === "production" && (session || raceLaps.length > 0)) {
         // Agent-only races have no matched Garage61 session: session_id 0 (column is NOT NULL; the read check normalizes null to 0).
         await supabaseAdmin.from("race_debriefs").upsert({ driver_id: driverId, rating_category: key, session_id: session?.id ?? 0, payload, computed_at: new Date().toISOString() }, { onConflict: "driver_id,rating_category" });
-        const { data: rows } = await supabaseAdmin.from("race_debriefs").select("id").eq("driver_id", driverId).like("rating_category", `${CACHE_PREFIX}%`).order("computed_at", { ascending: false });
-        const stale = (rows ?? []).slice(MAX_CACHED_RACES).map((row) => row.id);
+        const { data: rows } = await supabaseAdmin.from("race_debriefs").select("id,rating_category").eq("driver_id", driverId).like("rating_category", `${CACHE_PREFIX}%`).order("computed_at", { ascending: false });
+        const entries = rows ?? [];
+        if (entries.length > MAX_CACHED_RACES) {
+          const calendar = await telemetryCalendar().catch(() => []);
+          const current = new Set(races.filter(r => currentTraceSeason(calendar, { startTime: r.raced_at }))
+            .map(r => CACHE_PREFIX + r.irstats_race_id));
+          // Stable sort preserves recency within each group.
+          entries.sort((a, b) => Number(current.has(b.rating_category)) - Number(current.has(a.rating_category)));
+        }
+        const stale = entries.slice(MAX_CACHED_RACES).map((row) => row.id);
         if (stale.length) await supabaseAdmin.from("race_debriefs").delete().in("id", stale);
       }
     }
-    memoryCache.set(memoryKey, analysis);
+    if (!blocked) memoryCache.set(memoryKey, analysis);
     if (memoryCache.size > 40) memoryCache.delete(memoryCache.keys().next().value!);
 
     const debrief = await composeDebrief(selected, analysis);
-    return cachedJson({ status: "ok", races: list, selectedId: selected.id, debrief }, { sMaxAge: 300, swr: 3600, tags: [CACHE_TAGS.results, CACHE_TAGS.laps] });
+    if (blocked) return NextResponse.json({ status: "ok", races: list, selectedId: selected.id, debrief }, { headers: { "Cache-Control": "no-store" } });
+    return cachedJson({ status: "ok", races: list, selectedId: selected.id, debrief }, { sMaxAge: 300, swr: 3600, tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef] });
   } catch (error) {
     return NextResponse.json({ status: "error", message: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 }
 
-export const GET = withDurableCache(handleGet, { version: "race-debrief-v2", tags: [CACHE_TAGS.results, CACHE_TAGS.laps], ttlSeconds: 300 });
+export const GET = withDurableCache(handleGet, { version: "race-debrief-v3", tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef], ttlSeconds: 300 });

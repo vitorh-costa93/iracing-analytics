@@ -129,7 +129,7 @@ async function buildBaselines(carId: number, trackId: number): Promise<BaselineP
     // with off_track/clean=false on the cases that motivated it, and a hard gate on it over-excludes.
     const { data: rawLapRows, error: lapsError } = await supabaseAdmin
       .from("laps")
-      .select("id,lap_time,telemetry_path,off_track,pit_lane,pit_in,pit_out,missing")
+      .select("id,lap_time,telemetry_path,off_track,pit_lane,pit_in,pit_out,missing,seasonId:garage61_payload->season->>id,startTime:garage61_payload->>startTime")
       .eq("driver_id", driver.id).eq("car_id", carId).eq("track_id", trackId)
       .not("telemetry_path", "is", null).not("lap_time", "is", null)
       .order("synced_at", { ascending: false })
@@ -141,7 +141,7 @@ async function buildBaselines(carId: number, trackId: number): Promise<BaselineP
     if (!lapRows.length) return { status: "ok", trackLengthMeters: null, corners: [] };
 
     const traces = await Promise.all(lapRows.map(async (row) => {
-      const text = await readTelemetryText(row.telemetry_path!);
+      const text = await readTelemetryText(row.telemetry_path!, "telemetry", undefined, undefined, row);
       if (!text) return null;
       return { points: parseLapCsv(text), lapTimeSeconds: Number(row.lap_time) };
     }));

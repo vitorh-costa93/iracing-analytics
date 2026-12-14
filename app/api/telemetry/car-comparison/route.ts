@@ -1,5 +1,6 @@
+import { telemetryCalendar } from "@/lib/telemetry-calendar";
 import { coversWholeSeason, telemetryWindow, testWeekPriority } from "@/lib/telemetry-season";
-import { CACHE_TAGS, cachedJson, cachedQuery } from "@/lib/cache";
+import { CACHE_TAGS, cachedJson } from "@/lib/cache";
 import { withDurableCache } from "@/lib/durable-cache";
 import { NextResponse } from "next/server";
 import { readFile } from "node:fs/promises";
@@ -56,22 +57,6 @@ type LapRow = {
 function seasonKey(lap: LapRow): string | null {
   const id = lap.season?.id;
   return id === undefined || id === null || id === "" ? null : String(id);
-}
-
-/** 11/09/2026 fix: "tá aparecendo como 34 a 2026 Season 3" -- lap.season?.name only ever came from the
- * OLD sync/incremental payload shape (Garage61's public API includes a season NAME alongside the id);
- * the browser bookmarklet's payload (public/garage61-import.js) only knows the season's bare numeric id
- * from Garage61's internal api, so every lap synced through it fell back to showing the raw id instead
- * of a real name. v_season_calendar (its own comment: "Season id/name/start-date calendar shared by all
- * race_results-based views") is this app's actual source of truth for that mapping -- already the ONLY
- * place season_start is read from for week numbering just below -- so it's the correct fallback here
- * too, not another guess at Garage61's payload shape. */
-async function comparisonCalendar() {
-  return cachedQuery(["comparison-calendar"], async () => {
-    const { data, error } = await supabaseAdmin.from("v_season_calendar").select("season_id,season_name,season_start");
-    if (error) throw error;
-    return data ?? [];
-  }, { tags: [CACHE_TAGS.results], revalidate: 300 });
 }
 
 /** "trazer as condições da pista... o track usage, não só temperatura da pista" (10/09/2026) --
@@ -811,10 +796,11 @@ function traceGpsDistanceMeters(points: TracePoint[]) {
   return total;
 }
 
-async function downloadTrace(lapId: string, trackId: number, telemetryPath: string | null, budget: { blocked: boolean }): Promise<TracePoint[] | null> {
+async function downloadTrace(lap: LapRow, trackId: number, budget: { blocked: boolean }): Promise<TracePoint[] | null> {
+  const { id: lapId, telemetry_path: telemetryPath } = lap;
   if (telemetryPath) {
     if (budget.blocked) return null;
-    const text = await readTelemetryText(telemetryPath, "telemetry", undefined, () => { budget.blocked = true; });
+    const text = await readTelemetryText(telemetryPath, "telemetry", undefined, () => { budget.blocked = true; }, { seasonId: lap.season?.id, startTime: lap.startTime });
     if (text) {
       const points = parseLapCsv(text);
       if (points.length > 20) return points;
@@ -880,7 +866,7 @@ async function listSeasonsAndTracks(driverId: string, category: Category, season
   const rows = await fetchAllDriverLaps(driverId);
   const roughlyValid = rows.filter(isValidLap);
   const allCarIds = [...new Set(roughlyValid.map((lap) => lap.car_id as number))];
-  const [categoryByCar, calendar] = await Promise.all([resolveCarCategories(allCarIds), comparisonCalendar()]);
+  const [categoryByCar, calendar] = await Promise.all([resolveCarCategories(allCarIds), telemetryCalendar()]);
   const calendarNames = new Map(calendar.map(row => [String(row.season_id), String(row.season_name)]));
   const categoryLaps = roughlyValid.filter((lap) => categoryByCar.get(lap.car_id as number) === category);
 
@@ -974,7 +960,7 @@ async function listSeasonsAndTracks(driverId: string, category: Category, season
     save: saveLapGpsChecks,
     compute: async (lapId) => {
       const lap = lapById.get(lapId)!;
-      const trace = await downloadTrace(lap.id, lap.track_id as number, lap.telemetry_path, budget);
+      const trace = await downloadTrace(lap, lap.track_id as number, budget);
       return trace ? { coveragePct: traceCoveragePct(trace), gpsDistanceMeters: traceGpsDistanceMeters(trace) } : null;
     },
   });
@@ -1061,7 +1047,7 @@ async function buildComparison(request: Request, driverId: string, trackId: numb
     if (!byCarAll.has(carId)) byCarAll.set(carId, []);
     byCarAll.get(carId)!.push(lap);
   }
-  const [categoryByCar, calendar] = await Promise.all([resolveCarCategories([...byCarAll.keys()]), comparisonCalendar()]);
+  const [categoryByCar, calendar] = await Promise.all([resolveCarCategories([...byCarAll.keys()]), telemetryCalendar()]);
   const calendarNames = new Map(calendar.map(row => [String(row.season_id), String(row.season_name)]));
   const byCarCategory = new Map([...byCarAll].filter(([carId]) => categoryByCar.get(carId) === category));
 
@@ -1198,7 +1184,7 @@ async function buildComparison(request: Request, driverId: string, trackId: numb
     // TELEMETRY_SAMPLE_LAPS specifically to have a real shot at finding ONE genuine full lap even
     // when the fastest-by-recorded-time candidates are all broken.
     const candidateLaps = laps.slice(0, CANDIDATE_POOL_LAPS);
-    const candidateTraces = await Promise.all(candidateLaps.map((lap) => downloadTrace(lap.id, trackId, lap.telemetry_path, budget)));
+    const candidateTraces = await Promise.all(candidateLaps.map((lap) => downloadTrace(lap, trackId, budget)));
     const withCoverage = candidateLaps
       .map((lap, index) => ({ lap, trace: candidateTraces[index] }))
       .filter((item): item is { lap: LapRow; trace: TracePoint[] } => !!item.trace);
@@ -1453,7 +1439,7 @@ export async function GET(request: Request) {
   const params = url.searchParams;
   let active;
   try {
-    active = telemetryWindow(await comparisonCalendar());
+    active = telemetryWindow(await telemetryCalendar());
   } catch {
     return NextResponse.json({ status: "error", message: "Calendário indisponível" }, { status: 503 });
   }

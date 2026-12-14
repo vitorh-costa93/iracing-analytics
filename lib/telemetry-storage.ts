@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { cachedQuery } from "./cache";
+import { currentTraceSeason, telemetryCalendar, type TraceContext } from "./telemetry-calendar";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
@@ -11,12 +14,19 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 export const TELEMETRY_DAILY_DOWNLOAD_BUDGET_BYTES = 100 * 1024 * 1024;
 
 const TEXT_CACHE_MAX_ENTRIES = 60; // ~800 KB of CSV each -> <= ~50 MB per warm instance
-const textCache = new Map<string, string>();
+const textCache = new Map<string, { text: string; priorityUntil: number }>();
+type ReadResult = { text: string | null; blocked: boolean };
+const pending = new Map<string, Promise<ReadResult>>();
 
-function remember(key: string, text: string) {
+function remember(key: string, text: string, priorityUntil = 0) {
   textCache.delete(key);
-  textCache.set(key, text);
-  while (textCache.size > TEXT_CACHE_MAX_ENTRIES) textCache.delete(textCache.keys().next().value!);
+  textCache.set(key, { text, priorityUntil });
+  if (textCache.size <= TEXT_CACHE_MAX_ENTRIES) return;
+  const now = Date.now();
+  // Keep a small rotating space for history without letting a historical comparison
+  // evict the entire active working set. No increase in the 60-entry memory cap.
+  const cold = [...textCache].filter(([, item]) => item.priorityUntil <= now);
+  textCache.delete(cold.length > 12 ? cold[0][0] : textCache.keys().next().value!);
 }
 
 async function downloadedToday(): Promise<number> {
@@ -51,18 +61,57 @@ export async function downloadTelemetryBytes(path: string, bucket = "telemetry",
   return bytes;
 }
 
-// CSV text for a stored lap, transparently gunzipping .csv.gz objects. Before this, most routes read
-// file.text() directly, which turned every compressed lap into binary garbage.
-export async function readTelemetryText(path: string, bucket = "telemetry", version?: string, onBlocked?: () => void): Promise<string | null> {
-  const key = `${bucket}/${path}${version ? `?version=${version}` : ''}`;
-  const hit = textCache.get(key);
-  if (hit !== undefined) { remember(key, hit); return hit; }
-  const bytes = await downloadTelemetryBytes(path, bucket, onBlocked);
-  if (!bytes) return null;
+// Data Cache stores only compressed, versioned content. An ordinary lap sync
+// changes the selectors, not the immutable samples of a previously stored lap.
+async function loadTrace(key: string, path: string, bucket: string, version?: string, context?: TraceContext): Promise<ReadResult> {
+  const reference = bucket === "telemetry-references" && !!version;
+  const active = context && bucket === "telemetry"
+    ? await telemetryCalendar().then(rows => currentTraceSeason(rows, context)).catch(() => null) : null;
+  let blocked = false;
+  let download: Promise<Buffer | null> | undefined;
+  const read = () => download ??= downloadTelemetryBytes(path, bucket, () => { blocked = true; });
+  let bytes: Buffer | null;
+  let decoded: string | undefined;
+  if (active || reference) {
+    const hash = createHash("sha256").update(key).digest("hex");
+    try {
+      const packed = await cachedQuery(["trace-gzip-v1", active?.id ?? "reference", hash], async () => {
+        const raw = await read();
+        if (!raw?.length) throw new Error("Trace unavailable");
+        const compressed = isGzip(raw) ? raw : gzipSync(raw);
+        // Leave room for base64 and JSON. Oversized files remain readable on demand.
+        if (compressed.length > 700 * 1024) throw new Error("Trace too large for shared cache");
+        decoded = (isGzip(raw) ? gunzipSync(raw) : raw).toString("utf8");
+        if (!decoded.trim()) throw new Error("Empty trace");
+        return compressed.toString("base64");
+      }, { tags: [], revalidate: 91 * 86400 });
+      bytes = Buffer.from(packed, "base64");
+    } catch {
+      // A cache outage or rejected value must never charge the same download twice.
+      bytes = await read();
+    }
+  } else bytes = await read();
+  if (!bytes?.length) return { text: null, blocked };
   let text: string;
-  try { text = (isGzip(bytes) ? gunzipSync(bytes) : bytes).toString("utf8"); } catch { return null; }
-  remember(key, text);
-  return text;
+  try { text = decoded ?? (isGzip(bytes) ? gunzipSync(bytes) : bytes).toString("utf8"); }
+  catch { return { text: null, blocked }; }
+  if (!text.trim()) return { text: null, blocked };
+  remember(key, text, active?.seasonEnd ?? (reference ? Date.now() + 86400000 : 0));
+  return { text, blocked };
+}
+
+export async function readTelemetryText(path: string, bucket = "telemetry", version?: string, onBlocked?: () => void, context?: TraceContext): Promise<string | null> {
+  const key = `${bucket}/${path}${version ? `?version=${version}` : ""}`;
+  const hit = textCache.get(key);
+  if (hit) { remember(key, hit.text, hit.priorityUntil); return hit.text; }
+  let work = pending.get(key);
+  if (!work) {
+    work = loadTrace(key, path, bucket, version, context).finally(() => pending.delete(key));
+    pending.set(key, work);
+  }
+  const result = await work;
+  if (result.blocked) onBlocked?.();
+  return result.text;
 }
 
 // Stores a lap CSV fetched live from Garage61 -- always gzip, the same format the backfill writes, so
@@ -84,9 +133,9 @@ export async function storeTelemetryCsv(trackId: number | string, lapId: string,
 // when it was still null, never trying the same live fallback. This factors that route's own fallback
 // out so Race Debrief (and anywhere else) can reuse it instead of only reading what's already stored.
 // Doesn't touch the Storage egress budget above (a live Garage61 fetch isn't a Storage download).
-export async function readOrFetchTelemetryText(lapId: string, trackId: number | string | null, telemetryPath: string | null): Promise<string | null> {
+export async function readOrFetchTelemetryText(lapId: string, trackId: number | string | null, telemetryPath: string | null, context?: TraceContext, onBlocked?: () => void): Promise<string | null> {
   if (telemetryPath) {
-    const stored = await readTelemetryText(telemetryPath);
+    const stored = await readTelemetryText(telemetryPath, "telemetry", undefined, onBlocked, context);
     if (stored) return stored;
   }
   if (lapId.startsWith('ira_')) return null;

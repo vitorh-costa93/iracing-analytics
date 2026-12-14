@@ -71,7 +71,7 @@ export function withDurableCache<R extends Request>(handler: (request: R) => Pro
     const compute = async (): Promise<Response> => {
       const startedAt = new Date().toISOString();
       const response = await handler(request);
-      if (!response.ok || response.headers.has("set-cookie") || !response.headers.get("content-type")?.includes("application/json")) {
+      if (!response.ok || /no-store/i.test(response.headers.get("cache-control") ?? "") || response.headers.has("set-cookie") || !response.headers.get("content-type")?.includes("application/json")) {
         return annotated(response, "SKIP", true);
       }
       try {

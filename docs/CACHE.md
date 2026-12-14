@@ -2,6 +2,12 @@
 
 Temporada ativa (14/12/2026) — A comparação normaliza a abertura para a chave da temporada oficial. Lista e detalhes atuais ficam até 6 h no servidor enquanto limpos e até 300 s na CDN. Histórico continua sob demanda com 300 s. A lista expira na virada semanal e a Semana 13 prioriza testes recentes. Quando todas as voltas elegíveis pertencem à semana selecionada, uma comparação compacta de temporada válida pode alimentar o mesmo recorte sem novos downloads. Invalidações por laps e results permanecem globais. Telemetria ativa e plano usam 120 s e respeitam o limite oficial da semana, inclusive quando não há lease. A consulta de calendário usa a tag results por 300 s. Sem ampliação das cotas.
 
+## Arquivos de telemetria — 14/12/2026
+
+A leitura comum em lib/telemetry-storage.ts prioriza voltas da temporada vigente, incluindo a semana de testes. lib/telemetry-calendar.ts usa o ID da temporada ou a data da corrida quando só há o horário. O calendário é compartilhado com a comparação e a escolha é refeita na virada oficial. Referências são por carro e pista e usam uploaded_at como versão, inclusive no Race Debrief. A análise derivada inclui a versão no conjunto de voltas e a resposta do debrief usa a tag telemetry-ref. Na retenção das 30 análises, corridas atuais do seletor têm preferência.
+
+O Data Cache do Next guarda amostras gzip de até 700 KiB com chave opaca por arquivo e temporada ou versão, sob demanda, por até 91 dias, sujeito a evicção. Uma volta nova invalida listas e cálculos, sem apagar as amostras imutáveis de outra volta. Histórico, arquivos maiores e leituras sem temporada identificável seguem disponíveis com memória local. Na memória de 60 entradas, o histórico pode ocupar lugares livres e, sob pressão, mantém uma janela rotativa de 12. Leituras simultâneas do mesmo arquivo na mesma instância compartilham uma promessa. Falhas, arquivos vazios e bloqueios não entram no cache compartilhado. O orçamento continua sendo verificado em cada download real. Sem aquecimento em massa ou publicação dos arquivos do Data Cache na CDN.
+
 Abertura da comparação (14/12/2026) — initial=1 compõe a lista e a primeira pista compacta a partir das chaves compartilhadas existentes. lookupOnly evita calcular o detalhe ausente durante essa leitura. A resposta combinada usa o menor TTL restante das duas entradas e as tags laps e results. Dados vencidos não recebem cache de CDN. Não há pré-aquecimento de telemetria.
 
 ## Correção de frescor — 21/10/2026

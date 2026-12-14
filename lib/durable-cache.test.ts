@@ -292,3 +292,12 @@ it("checks for reusable season results without triggering a second refresh", asy
   expect(state.pending).toHaveLength(0);
   expect(handler).toHaveBeenCalledTimes(1);
 });
+
+it("does not persist an incomplete analysis explicitly marked no-store", async () => {
+  const handler = vi.fn(async () => Response.json({ status: "ok" }, { headers: { "Cache-Control": "no-store" } }));
+  const wrapped = withDurableCache(handler, options);
+  expect((await wrapped(request())).headers.get("x-analytics-cache")).toBe("SKIP");
+  await wrapped(request());
+  expect(handler).toHaveBeenCalledTimes(2);
+  expect(state.writes).toHaveLength(0);
+});

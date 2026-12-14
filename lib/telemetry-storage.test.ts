@@ -3,11 +3,29 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   usedToday: 0,
+  shared: new Map<string, string>(),
+  failCache: false,
   objects: new Map<string, Buffer>(),
   downloads: [] as string[],
   recorded: [] as Array<{ p_bytes: number; p_blocked: boolean }>,
   uploads: [] as Array<{ path: string; body: Buffer; contentType?: string }>,
   lapUpdates: [] as Array<{ values: unknown; id: string }>,
+}));
+
+vi.mock("./cache", () => ({
+  CACHE_TAGS: { results: "results" },
+  cachedQuery: async (parts: string[], fn: () => Promise<string>) => {
+    if (parts[0] === "comparison-calendar") return [
+      { season_id: 35, season_name: "Current", season_start: new Date(Date.now() - 85 * 86400000).toISOString() },
+      { season_id: 34, season_name: "Previous", season_start: new Date(Date.now() - 176 * 86400000).toISOString() },
+    ];
+    const key = parts.join("|");
+    if (state.shared.has(key)) return state.shared.get(key);
+    const value = await fn();
+    if (state.failCache) throw new Error("Cache unavailable");
+    state.shared.set(key, value);
+    return value;
+  },
 }));
 
 vi.mock("@/lib/supabase-admin", () => ({
@@ -35,6 +53,7 @@ vi.mock("@/lib/supabase-admin", () => ({
 const mod = await import("./telemetry-storage");
 
 beforeEach(() => {
+  state.shared.clear(); state.failCache = false;
   state.usedToday = 0; state.objects.clear(); state.downloads = []; state.recorded = []; state.uploads = []; state.lapUpdates = [];
 });
 
@@ -82,4 +101,83 @@ describe("telemetry-storage", () => {
     expect(gunzipSync(state.uploads[0].body).toString()).toBe("t,x\n5,6\n");
     expect(state.lapUpdates).toEqual([{ values: { telemetry_path: "laps/7/lap-9.csv.gz" }, id: "lap-9" }]);
   });
+});
+
+describe("shared telemetry", () => {
+  const read = (path: string, seasonId = 35, blocked?: () => void) =>
+    mod.readTelemetryText(path, "telemetry", undefined, blocked, { seasonId });
+
+  it("reuses current test-week data across instances, without spending the download budget twice", async () => {
+    const path = "laps/1/current.csv.gz";
+    state.objects.set(path, gzipSync("t,x\n1,2\n"));
+    expect(await Promise.all([read(path), read(path)])).toEqual(["t,x\n1,2\n", "t,x\n1,2\n"]);
+    expect(state.shared.size).toBe(1);
+    expect([...state.shared.keys()][0]).not.toContain(path);
+    vi.resetModules();
+    const other = await import("./telemetry-storage");
+    state.usedToday = mod.TELEMETRY_DAILY_DOWNLOAD_BUDGET_BYTES;
+    expect(await other.readTelemetryText(path, "telemetry", undefined, undefined, { startTime: new Date().toISOString() })).toBe("t,x\n1,2\n");
+    expect(state.downloads).toEqual([path]);
+    expect(state.recorded).toHaveLength(1);
+  });
+
+  it("keeps current samples in memory when history fills the cache", async () => {
+    const path = "laps/2/priority.csv";
+    state.objects.set(path, Buffer.from("t\n1"));
+    await read(path);
+    for (let i = 0; i < 65; i++) {
+      const old = "laps/2/old" + i;
+      state.objects.set(old, Buffer.from("t\n0"));
+      await read(old, 34);
+    }
+    expect(state.shared.size).toBe(1);
+    state.shared.clear();
+    expect(await read(path)).toBe("t\n1");
+    expect(state.downloads.filter(item => item === path)).toHaveLength(1);
+  });
+
+  it("reports a blocked read to every waiter and retries after recovery", async () => {
+    const path = "laps/1/blocked.csv";
+    state.usedToday = mod.TELEMETRY_DAILY_DOWNLOAD_BUDGET_BYTES;
+    const a = vi.fn(), b = vi.fn();
+    expect(await Promise.all([read(path, 35, a), read(path, 35, b)])).toEqual([null, null]);
+    expect(a).toHaveBeenCalledOnce();
+    expect(b).toHaveBeenCalledOnce();
+    expect(state.recorded).toEqual([{ p_bytes: 0, p_blocked: true }]);
+    expect(state.shared.size).toBe(0);
+    state.usedToday = 0;
+    state.objects.set(path, Buffer.from("t\n2"));
+    expect(await read(path)).toBe("t\n2");
+  });
+
+  it("falls back without a second download if the server cache fails to write", async () => {
+    const path = "laps/1/fallback.csv";
+    state.objects.set(path, Buffer.from("t\n3"));
+    state.failCache = true;
+    expect(await read(path)).toBe("t\n3");
+    expect(state.downloads).toEqual([path]);
+  });
+
+  it("does not share a corrupt gzip or a missing object", async () => {
+    const path = "laps/1/corrupted.csv.gz";
+    state.objects.set(path, Buffer.from([31, 139, 0]));
+    expect(await read(path)).toBeNull();
+    expect(await read("laps/1/missing.csv")).toBeNull();
+    state.objects.set(path, gzipSync("  "));
+    expect(await read(path)).toBeNull();
+    expect(state.shared.size).toBe(0);
+  });
+});
+
+it("changes trace priority at the official season boundary, including date-only race metadata", async () => {
+  const { currentTraceSeason } = await import("./telemetry-calendar");
+  const rows = [
+    { season_id: 35, season_name: "2026 Season 4", season_start: "2026-09-15T00:00:00Z" },
+    { season_id: 36, season_name: "2027 Season 1", season_start: "2026-12-15T00:00:00Z" },
+  ];
+  const reset = Date.parse(rows[1].season_start);
+  expect(currentTraceSeason(rows, { startTime: rows[0].season_start }, reset - 1)?.seasonEnd).toBe(reset);
+  expect(currentTraceSeason(rows, { seasonId: 35 }, reset)).toBeNull();
+  expect(currentTraceSeason(rows, { seasonId: "36" }, reset)?.week).toBe(1);
+  expect(currentTraceSeason(rows, {}, reset)).toBeNull();
 });

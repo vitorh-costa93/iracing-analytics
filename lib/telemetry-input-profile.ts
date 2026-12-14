@@ -4,7 +4,7 @@ import { Category, RaceInput } from "@/lib/race-engineer-analysis";
 import { telemetryFeatures } from "@/lib/telemetry-features";
 import { cornerBrakePoints, CornerBrakePoint } from "@/lib/telemetry-corner-brakes";
 
-type Payload={season?:{name?:string};sessionType?:number;session_type?:number;session?:string|number;startTime?:string};
+type Payload={season?:{id?:string|number;name?:string};sessionType?:number;session_type?:number;session?:string|number;startTime?:string};
 type Lap={id:string;car_id:number;track_id:number;lap_time:number|null;clean:boolean|null;off_track:boolean|null;incomplete:boolean|null;discontinuity:boolean|null;telemetry_path:string|null;garage61_payload?:Payload};
 type LapSample={lapTime:number;session:string;gap:number;throttleSmoothness:number|null;brakeSmoothness:number|null;steeringSmoothness:number|null;cornerBrakes:CornerBrakePoint[]|null};
 type CachedFeatureRow={lap_id:string;throttle_smoothness:number|null;brake_smoothness:number|null;steering_smoothness:number|null;corner_brakes:CornerBrakePoint[]|null;parser_version:string};
@@ -113,7 +113,7 @@ export async function telemetryInputProfile(driverId:string,category:Category,ra
   if(hit)return{lapTime:lap.lap_time!,session:String(lap.car_id)+"|"+String(lap.track_id),throttleSmoothness:hit.throttle_smoothness,brakeSmoothness:hit.brake_smoothness,steeringSmoothness:hit.steering_smoothness,cornerBrakes:hit.corner_brakes};
   if(!lap.telemetry_path)return null;
   // .gz-aware and budget-enforced -- see lib/telemetry-storage.ts.
-  const csv=await readTelemetryText(lap.telemetry_path);if(!csv)return null;if(csv.split(/\r?\n/).length<3)return null;
+  const csv=await readTelemetryText(lap.telemetry_path,"telemetry",undefined,undefined,{seasonId:lap.garage61_payload?.season?.id,startTime:lap.garage61_payload?.startTime});if(!csv)return null;if(csv.split(/\r?\n/).length<3)return null;
   const features=telemetryFeatures(csv),corners=cornerBrakePoints(csv);
   // Write-through: grava o resultado assim que calculado (aguardado, não fire-and-forget -- numa
   // função serverless o processo pode ser encerrado antes de uma promise solta terminar) pra nunca

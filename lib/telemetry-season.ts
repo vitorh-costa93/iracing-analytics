@@ -11,8 +11,9 @@ export function telemetryWindow(rows: TelemetrySeason[], now = Date.now()) {
   const { row, start } = ordered[index];
   const week = Math.floor((now - start) / WEEK_MS) + 1;
   if (week > 13) return null;
-  const end = Math.min(start + week * WEEK_MS, ordered[index - 1]?.start ?? Infinity);
-  return { id: String(row.season_id), name: row.season_name, week, start: start + (week - 1) * WEEK_MS, end };
+  const seasonEnd = Math.min(start + 13 * WEEK_MS, ordered[index - 1]?.start ?? Infinity);
+  const end = Math.min(start + week * WEEK_MS, seasonEnd);
+  return { id: String(row.season_id), name: row.season_name, week, start: start + (week - 1) * WEEK_MS, end, seasonEnd };
 }
 
 export function testWeekPriority(window: ReturnType<typeof telemetryWindow>, season: string | null,
