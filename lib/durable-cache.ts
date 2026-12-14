@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { waitUntil } from "@vercel/functions";
 
-type Options = { version: string; tags: string[]; ttlSeconds: number; maxBytes?: number; maxStaleSeconds?: number; cacheKeySuffix?: string; validUntil?: (payload: unknown) => number | null; visibility?: "public" | "private" };
+type Options = { lookupOnly?: boolean; version: string; tags: string[]; ttlSeconds: number; maxBytes?: number; maxStaleSeconds?: number; cacheKeySuffix?: string; validUntil?: (payload: unknown) => number | null; visibility?: "public" | "private" };
 type Entry = { payload: unknown; generated_at: string; refresh_after: string; invalidated_at?: string; version: string };
 const TABLE = "analytics_response_cache";
 const HARD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -64,6 +64,7 @@ export function withDurableCache<R extends Request>(handler: (request: R) => Pro
       entry = result.data as Entry | null;
     } catch {
       dbModule = undefined;
+      if (options.lookupOnly) return new Response(null, { status: 404 });
       return annotated(await handler(request), "UNAVAILABLE", true);
     }
 
@@ -112,6 +113,8 @@ export function withDurableCache<R extends Request>(handler: (request: R) => Pro
     const dirtyExpired = invalidatedAt > generated && now - invalidatedAt >= 15 * 60_000;
     const usable = entry && entry.version === options.version && isOkPayload(entry.payload)
       && Number.isFinite(generated) && generated <= now && now - generated < hardTtlMs && Number.isFinite(refreshAfter) && now < validUntil && !dirtyExpired;
+    // Optional opening detail: never delay the list with a cold computation.
+    if (options.lookupOnly && !usable) return new Response(null, { status: 404 });
     if (entry && (warm || !usable)) {
       try {
         const { data, error } = await db.rpc("claim_analytics_cache_refresh", { p_key: key, p_lease_seconds: LEASE_SECONDS });

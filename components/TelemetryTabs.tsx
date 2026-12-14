@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import RaceDebriefView from "@/components/telemetry/RaceDebriefView";
 import CarCompareView from "@/components/telemetry/CarCompareView";
 import HistoryView from "@/components/telemetry/HistoryView";
@@ -23,16 +23,13 @@ const TITLES: Record<Mode, { eyebrow: string; title: string }> = {
 
 export default function TelemetryTabs() {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("debrief");
-  useEffect(() => {
-    const tab = new URLSearchParams(window.location.search).get("tab");
-    if (tab === "debrief" || tab === "cars" || tab === "history") setMode(tab);
-  }, []);
+  const tab = useSearchParams().get("tab");
+  const [mode, setMode] = useState<Mode>(tab === "cars" || tab === "history" ? tab : "debrief");
   const select = (value: Mode) => { setMode(value); trackUiEvent("telemetry_tab_selected", { tab: value }); };
   return (
     <>
       <PageTitle eyebrow={TITLES[mode].eyebrow} title={TITLES[mode].title}
-        aside={<SegmentedControl options={OPTIONS} value={mode} ariaLabel="Área do Deep Dive" onChange={select} />} />
+        aside={<SegmentedControl className="ng-deep-tabs" options={OPTIONS} value={mode} ariaLabel="Área do Deep Dive" onChange={select} />} />
       {mode === "debrief" ? <RaceDebriefView onOpenReference={() => router.push("/")} /> : mode === "cars" ? <CarCompareView /> : <HistoryView />}
     </>
   );

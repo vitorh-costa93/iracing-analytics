@@ -236,3 +236,13 @@ describe("durable response cache", () => {
     expect(await response.json()).toEqual({ status: "ok", value: 1 });
   });
 });
+
+it("reuses a shared detail across clients without computing cold opening previews", async () => {
+  const handler = vi.fn(async () => good());
+  const peek = withDurableCache(handler, { ...options, lookupOnly: true });
+  expect((await peek(request())).status).toBe(404);
+  expect(handler).not.toHaveBeenCalled();
+  await withDurableCache(handler, options)(request("", { cookie: "client=desktop" }));
+  expect(await (await peek(request("", { cookie: "client=mobile" }))).json()).toEqual({ status: "ok", value: 1 });
+  expect(handler).toHaveBeenCalledTimes(1);
+});

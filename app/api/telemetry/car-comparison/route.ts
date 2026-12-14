@@ -1404,4 +1404,35 @@ async function handleGet(request: Request) {
   }
 }
 
-export const GET = withDurableCache(handleGet, { version: "comparison-v2", tags: [CACHE_TAGS.laps, CACHE_TAGS.results], ttlSeconds: 300 });
+const tags = [CACHE_TAGS.laps, CACHE_TAGS.results];
+const options = { version: "comparison-v2", tags, ttlSeconds: 300 };
+const cachedComparison = withDurableCache(handleGet, options);
+const peekComparison = withDurableCache(handleGet, { ...options, lookupOnly: true });
+
+// Compose the opening screen from the same shared entries used by the selectors.
+// Never put partial, stale or bypassed responses in the CDN.
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const params = url.searchParams;
+  if (params.get("initial") !== "1" || params.has("trackId") || params.has("season") ||
+      params.has("week") || params.has("refresh") || request.headers.has("authorization") ||
+      request.headers.has("x-analytics-warm")) return cachedComparison(request);
+  params.delete("initial");
+  const listResponse = await cachedComparison(new Request(url));
+  if (!listResponse.ok) return listResponse;
+  const list = await listResponse.clone().json();
+  const trackId = list.tracks?.[0]?.trackId;
+  if (list.status !== "ok" || !trackId || !list.selectedSeasonId) return listResponse;
+  params.set("trackId", String(trackId));
+  params.set("season", String(list.selectedSeasonId));
+  params.set("compact", "1");
+  const detail = await peekComparison(new Request(url));
+  if (!detail.ok) return listResponse;
+  const initial = await detail.json();
+  if (initial.status !== "ok" || initial.track?.id !== trackId) return listResponse;
+  const ttl = Math.min(...[listResponse, detail].map(response =>
+    Number(response.headers.get("cache-control")?.match(/s-maxage=(\d+)/)?.[1] ?? 0)));
+  const body = { ...list, initial };
+  return ttl > 0 ? cachedJson(body, { sMaxAge: ttl, tags })
+    : NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
+}

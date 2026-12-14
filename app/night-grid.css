@@ -85,12 +85,14 @@ body { font-variant-numeric: tabular-nums; }
   color: var(--ng-muted);
   text-decoration: none;
   white-space: nowrap;
-  border-bottom: 3px solid transparent;
-  margin-top: 3px;
+  align-self: center;
+  height: 36px;
+  border-radius: 10px;
   transition: color var(--t-fast, 120ms ease), background var(--t-fast, 120ms ease);
 }
 .ng-nav a:hover { color: var(--ng-text); }
-.ng-nav a[aria-current="page"] { color: var(--ng-text); font-weight: 600; border-bottom-color: var(--ng-brand); background: linear-gradient(180deg, transparent 52%, rgba(255, 45, 60, 0.14) 100%); text-shadow: 0 0 16px rgba(255, 45, 60, 0.35); }
+.ng-nav a[aria-current="page"] { color: #fff; background: #202b48; font-weight: 600; text-decoration: none; }
+.ng-nav a[aria-current="page"]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #ff5361; margin-right: 8px; }
 
 .ng-header-spacer { flex-grow: 1; }
 .ng-freshness { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-base); color: var(--ng-muted); white-space: nowrap; }

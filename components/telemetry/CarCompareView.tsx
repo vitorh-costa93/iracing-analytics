@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CalendarDays, MapPin, CarFront, Flag } from "lucide-react";
 import { Panel, SelectPill, SkeletonPanel, StatePanel } from "@/components/ui";
 import SectionPopup from "@/components/telemetry/SectionPopup";
 import SectorWinnerMap, { type MapSegment, type OutlinePoint } from "@/components/telemetry/SectorWinnerMap";
@@ -34,7 +35,7 @@ import { trackUiEvent } from "@/lib/track-ui-event";
 type Category = "gt3" | "gtp";
 type SeasonOption = { seasonId: string; seasonName: string };
 type TrackOption = { trackId: number; trackName: string; trackVariant: string | null; carCount: number };
-type ListPayload = { status: string; seasons: SeasonOption[]; selectedSeasonId: string | null; tracks: TrackOption[]; message?: string };
+type ListPayload = { initial?: ComparisonPayload; status: string; seasons: SeasonOption[]; selectedSeasonId: string | null; tracks: TrackOption[]; message?: string };
 type Consistency = { stddev: number; label: string } | null;
 type InputConsistency = { overall: { score: number; label: string }; channels: { channel: string; name: string; score: number; label: string }[] } | null;
 type CarRow = {
@@ -45,6 +46,7 @@ type CarRow = {
   fastestLap: { id: string; lapSeconds: number; microDistances: number[] };
 };
 type ComparisonPayload = {
+  selectedSeasonId?: string;
   status: string; message?: string;
   track: { id: number; name: string; variant: string | null } | null;
   cars: CarRow[]; ownCarId: number | null; plausibleLapCount?: number;
@@ -82,11 +84,9 @@ export default function CarCompareView() {
   const [category, setCategory] = useState<Category>("gt3");
   const [season, setSeason] = useState("auto");
   const [week, setWeek] = useState("all");
-  // Listas (temporadas + pistas) por classe/temporada, em memória: as duas classes são pré-buscadas ao
-  // montar, então trocar a classe é síncrono (sem esperar rede). A rota tem cache durável de 300s; aqui
-  // só se evitam requests repetidos. Chave "<classe>|<temporada>"; a resposta "auto" também é guardada
-  // sob o id real da temporada que ela resolveu.
+  // Reutiliza a lista automática também pela temporada resolvida.
   const [lists, setLists] = useState<Record<string, ListPayload>>({});
+  const initial = useRef<ComparisonPayload | null>(null);
   const inflight = useRef<Map<string, Promise<ListPayload>>>(new Map());
   const [trackId, setTrackId] = useState<number | null>(null);
   const [data, setData] = useState<ComparisonPayload | null>(null);
@@ -109,7 +109,7 @@ export default function CarCompareView() {
     const key = `${cat}|${seasonParam}`;
     const pending = inflight.current.get(key);
     if (pending) return pending;
-    const request = fetch(`/api/telemetry/car-comparison?category=${cat}${seasonParam !== "auto" ? `&season=${seasonParam}` : ""}`)
+    const request = fetch(`/api/telemetry/car-comparison?category=${cat}${seasonParam !== "auto" ? `&season=${seasonParam}` : "&initial=1"}`)
       .then((response) => response.json())
       .then((result: ListPayload) => {
         if (result.status !== "ok" && result.status !== "partial") throw new Error(result.message ?? "Erro ao buscar temporadas e pistas");
@@ -125,6 +125,7 @@ export default function CarCompareView() {
     let active = true;
     const apply = (result: ListPayload) => {
       if (!active) return;
+      if (season === "auto" && result.initial) initial.current = result.initial;
       if (season === "auto" && result.selectedSeasonId) setSeason(result.selectedSeasonId);
       setTrackId((current) => (current !== null && result.tracks.some((track) => track.trackId === current) ? current : result.tracks[0]?.trackId ?? null));
     };
@@ -161,6 +162,13 @@ export default function CarCompareView() {
     setCarBId(null);
     setOpenId(null);
     if (trackId === null) return;
+    const ready = initial.current;
+    initial.current = null;
+    if (ready?.track?.id === trackId && week === "all" && ready.selectedSeasonId === season) {
+      setData(ready);
+      setLoadingData(false);
+      return;
+    }
     let active = true;
     setLoadingData(true);
     fetch(`/api/telemetry/car-comparison?trackId=${trackId}&category=${category}&compact=1${season !== "auto" ? `&season=${season}` : ""}${week !== "all" ? `&week=${week}` : ""}`)
@@ -254,16 +262,23 @@ export default function CarCompareView() {
   return (
     <div className="ngc-screen">
       <div className="ngc-toolbar">
-        <SelectPill ariaLabel="Temporada" value={seasonValue} options={seasonOptions} onChange={(value) => setSeason(value)} />
-        <SelectPill ariaLabel="Pista" value={trackId !== null ? String(trackId) : ""} disabled={!trackOptions.length}
+        <div className="ngc-filter"><CalendarDays size={17} aria-hidden /><span>Temporada</span>
+          <SelectPill ariaLabel="Temporada" value={seasonValue} options={seasonOptions} onChange={(value) => setSeason(value)} />
+        </div>
+        <div className="ngc-filter"><MapPin size={17} aria-hidden /><span>Pista</span>
+          <SelectPill ariaLabel="Pista" value={trackId !== null ? String(trackId) : ""} disabled={!trackOptions.length}
           options={trackOptions.length ? trackOptions : [{ value: "", label: "Nenhuma pista com 2 carros" }]} onChange={(value) => setTrackId(Number(value))} />
-        <SelectPill ariaLabel="Classe" value={category} options={CLASS_OPTIONS} onChange={changeCategory} />
+        </div>
+        <div className="ngc-filter"><CarFront size={17} aria-hidden /><span>Classe</span>
+          <SelectPill ariaLabel="Classe" value={category} options={CLASS_OPTIONS} onChange={changeCategory} />
+        </div>
         {!!data?.weeks && data.weeks.length > 0 && (
+          <div className="ngc-filter"><Flag size={17} aria-hidden /><span>Semana</span>
           <SelectPill ariaLabel="Semana" value={week} onChange={setWeek}
             options={[{ value: "all", label: "Todas as semanas" }, ...data.weeks.map((item) => ({ value: String(item.weekNumber), label: `Semana ${item.weekNumber} · ${item.lapCount} voltas` }))]} />
+        </div>
         )}
-        <div className="ngr-spacer" />
-        {cars.length > 0 && <div className="ngr-hint">Só voltas plausíveis (agrupamento por tempo) · {data?.plausibleLapCount ?? 0} voltas · {cars.length} carros</div>}
+        {cars.length > 0 && <div className="ngc-count" title="Voltas plausíveis agrupadas por tempo"><strong>{cars.length}</strong> carros <span>·</span> <strong>{data?.plausibleLapCount ?? 0}</strong> voltas plausíveis</div>}
       </div>
 
       {(list?.status === "partial" || data?.status === "partial") && (

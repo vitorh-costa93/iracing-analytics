@@ -1,5 +1,8 @@
 # Continuidade — iracing-analytics
 
+## Deep Dive — 14/12/2026
+- Navegação sem sublinhado e filtros responsivos. TelemetryTabs abre a aba da URL diretamente. CarCompareView recebe o primeiro resultado do cache compartilhado junto à lista quando disponível. Testes e build aprovados. Conferidos 1440 e 390 px localmente. Medir a abertura em produção após publicar.
+
 ## Consumo de telemetria — 11/12/2026
 - GitHub Actions executava consultas históricas após deploy. scripts/warm-analytics.mjs e lib/analytics-warm.ts passam a compartilhar cinco rotas leves. Comparação carrega só a classe selecionada, mostra a semana única e sinaliza limite sem gravar resultado parcial. Verificar preparação na publicação e os quatro GT3 após renovação UTC.
 

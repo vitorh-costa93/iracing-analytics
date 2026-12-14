@@ -1,5 +1,7 @@
 # Cache compartilhado (servidor/CDN)
 
+Abertura da comparação (14/12/2026) — initial=1 compõe a lista e a primeira pista compacta a partir das chaves compartilhadas existentes. lookupOnly evita calcular o detalhe ausente durante essa leitura. A resposta combinada usa o menor TTL restante das duas entradas e as tags laps e results. Dados vencidos não recebem cache de CDN. Não há pré-aquecimento de telemetria.
+
 ## Correção de frescor — 21/10/2026
 - Incidente: resultados no banco, overview de 20/10 e relatórios de 17/10; reserva de 64 esgotada e orçamento normal de 128 ocioso. Aquecimento forçava comparações frescas e versões antigas antes das telas principais.
 - `claim_analytics_cache_refresh`: reserva de 64 exclusiva para mudanças reais de results nas telas atuais (overview, active-week, debrief padrão, plan, setup e seis reports) e telemetry-ref. Seletores históricos e mudanças somente de laps usam o orçamento normal. Se a reserva acabar, pode usar vagas normais livres; teto total continua 192/dia, lease e reset diário preservados.

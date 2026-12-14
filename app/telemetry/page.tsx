@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import TelemetryTabs from "@/components/TelemetryTabs";
 import "../night-grid-overview.css";
 import "../night-grid-telemetry.css";
@@ -11,7 +12,7 @@ export default function TelemetryPage() {
   return (
     <div className="ng-page">
       <main className="ng-main">
-        <TelemetryTabs />
+        <Suspense fallback={<div role="status">Carregando Deep Dive…</div>}><TelemetryTabs /></Suspense>
       </main>
     </div>
   );
