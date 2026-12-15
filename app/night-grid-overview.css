@@ -243,3 +243,28 @@
   .ngo-tools[data-open] { display: flex; }
 }
 .ngo-class-split { margin-top: 0; }
+
+/* Calendar cards are independent of this week's lap availability. */
+.ngo-week-history { display: grid; gap: 10px; min-width: 0; container-type: inline-size; }
+.ngo-history-heading, .ngo-history-card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ngo-history-heading { color: var(--ng-muted); font-size: 13px; flex-wrap: wrap; gap: 4px 12px; }
+.ngo-history-heading span { font-size: 12px; }
+.ngo-history-card { background: var(--ng-card-2); border: 1px solid var(--ng-border); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+.ngo-history-card header { padding-left: 13px; position: relative; }
+.ngo-history-card header::before { content: ""; position: absolute; inset: 1px auto 1px 0; width: 4px; border-radius: 4px; background: var(--ng-sports); }
+.ngo-history-card[data-formula="true"] header::before { background: var(--ng-formula); }
+.ngo-history-series { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--ng-sports); }
+.ngo-history-card[data-formula="true"] .ngo-history-series { color: var(--ng-formula); }
+.ngo-history-card h3 { font: 600 16px/1.25 var(--ng-font-body); margin: 3px 0 0; overflow-wrap: anywhere; }
+.ngo-history-total { display: grid; justify-items: end; flex: none; color: var(--ng-muted); font-size: 12px; }
+.ngo-history-total strong { font: 700 20px/1.2 var(--ng-font-display); }
+.ngo-history-card ul { list-style: none; padding: 8px 0 0; margin: 12px 0 0; border-top: 1px solid var(--ng-border); }
+.ngo-history-card li { display: grid; grid-template-columns: minmax(0,1fr) auto 60px; align-items: baseline; gap: 12px; padding: 4px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ngo-history-card li > :not(:first-child) { text-align: right; color: var(--ng-muted); }
+.ngo-history-card li > span:nth-child(2) { font-size: 12px; }
+@container (max-width: 400px) {
+  .ngo-history-card { padding: 12px; }
+  .ngo-history-card h3 { font-size: 14px; }
+  .ngo-history-card li { grid-template-columns: minmax(0,1fr) auto 48px; gap: 6px; font-size: 12px; }
+  .ngo-history-card li > span:nth-child(2) { font-size: 11px; }
+}

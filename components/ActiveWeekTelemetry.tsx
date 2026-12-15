@@ -1,5 +1,7 @@
 "use client";
 
+import WeekHistory from "./overview/WeekHistory";
+import type { CarHistory } from "@/lib/week-history";
 import { MapPin } from "lucide-react";
 import { fetchPanel, usePanelRevision, invalidatePanels } from "@/lib/panel-cache";
 
@@ -85,6 +87,7 @@ export type EmbeddedWeekContext = {
   kind?: string;
   series: string;
   track: string;
+  cars: CarHistory[];
   avg: number | null;
   races: number;
   isFormula: boolean;
@@ -341,9 +344,10 @@ export default function ActiveWeekTelemetry({
     }
   }
 
-  if (loading) return <div className="ngt-state">Identificando carros e pistas da semana…</div>;
-  if (!data && error) return <div className="ngt-state" data-tone="error">{error}<button type="button" className="ngt-link-button" onClick={retry}>Tentar novamente</button></div>;
-  if (!ranked.length) return <div className="ngt-state">Nenhuma atividade encontrada na semana vigente.</div>;
+  const history = embedded && !testWeek && weeklyContexts.length ? <WeekHistory contexts={weeklyContexts} /> : null;
+  if (loading) return history ?? <div className="ngt-state">Identificando carros e pistas da semana…</div>;
+  if (!data && error) return <>{history}<div className="ngt-state" data-tone="error">{error}<button type="button" className="ngt-link-button" onClick={retry}>Tentar novamente</button></div></>;
+  if (!ranked.length) return history ?? <div className="ngt-state">Nenhuma atividade encontrada na semana vigente.</div>;
 
   const top = ranked.slice(0, 3);
   const cards = selected && !top.some((item) => item.key === selected.key) ? [...top.slice(0, 2), selected] : top;

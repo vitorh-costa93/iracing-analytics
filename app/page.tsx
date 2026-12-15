@@ -12,7 +12,8 @@ import { CategoryHeading, KpiCard, Panel, PageTitle, SegmentedControl, SelectPil
 import type { KpiCategory, KpiTone } from "@/components/ui";
 import RaceScatter from "@/components/overview/RaceScatter";
 import LatestRaces from "@/components/overview/LatestRaces";
-import ActiveWeekTelemetry from "@/components/ActiveWeekTelemetry";
+import { summarizeWeekHistory } from "@/lib/week-history";
+import ActiveWeekTelemetry, { type EmbeddedWeekContext } from "@/components/ActiveWeekTelemetry";
 import { WeekPressureBars } from "@/components/debriefs/DebriefCharts";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { signedNumber } from "@/components/overview/format";
@@ -109,7 +110,7 @@ function scheduledContextMatches(context: ScheduledWeekContext, row: HistoricalR
     const normalizedTerm = normalizedText(term);
     return normalizedTerm.length >= 3 && (historicalTrack.includes(normalizedTerm) || normalizedTerm.includes(historicalTrack));
   })) return false;
-  if (context.kind === "sf23") return /super formula/i.test(row.car);
+  if (context.kind === "sf23") return /\bSF23\b|super formula 23/i.test(row.car);
   if (context.kind === "imsa") return row.carClass === "GTP" || row.carClass === "LMP2";
   return row.carClass === "GT3";
 }
@@ -293,14 +294,12 @@ export default function Home() {
       track: race.track,
       matches: (row: HistoricalRow) => row.track === race.track && (carClass ? row.carClass === carClass : row.car === race.car),
     };
-  })).reduce<Array<{ key: string; kind: string; series: string; track: string; avg: number | null; races: number; isFormula: boolean }>>((items, context) => {
+  })).reduce<EmbeddedWeekContext[]>((items, context) => {
     const key = `${context.series}::${context.track}`;
     if (items.some((item) => item.key === key)) return items;
     const contextRows = data.historical.filter(context.matches);
     const isFormula = contextRows.length > 0 ? contextRows.every((row) => /super formula/i.test(row.car)) : /super formula|formula/i.test(context.series);
-    const races = contextRows.reduce((sum, row) => sum + row.races, 0);
-    const avg = races >= 2 ? contextRows.reduce((sum, row) => sum + row.delta, 0) / races : null;
-    items.push({ key, kind: context.kind, series: context.series, track: context.track, avg, races, isFormula });
+    items.push({ key, kind: context.kind, series: context.series, track: context.track, ...summarizeWeekHistory(contextRows), isFormula });
     return items;
   }, []).filter((item) => pageFilter === "all" || (pageFilter === "formula") === item.isFormula).slice(0, 3);
 
