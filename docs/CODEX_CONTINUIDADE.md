@@ -1,7 +1,7 @@
 # Continuidade — iracing-analytics
 
 ## Cards da semana — 15/12/2026
-- Visão Geral, ActiveWeekTelemetry, WeekHistory e lib/week-history.ts mostram histórico por pista e carro mesmo antes da primeira volta. Sem consultas adicionais. Build aprovado, 584 testes passaram e 1 ignorado. Conferidos Monza, Watkins Glen e Silverstone em 1440 e 390 px. Validar em produção após o deploy.
+- WeekHistory e lib/week-history.ts agrupam pistas e corridas em três colunas na mesma linha, Super Formula, GT3 e IMSA. Sem chamadas adicionais. Build e 584 testes aprovados, 1 ignorado. Conferidos os totais de 41, 8 e 31 corridas e o alinhamento a 1440 e 390 px.
 
 ## Temporada da telemetria — 14/12/2026
 - lib/telemetry-season.ts unifica o calendário de active-week, plan e car-comparison. Semana 13 prioriza testes com dois carros. Cache atual de comparação até 6 h por seleção, CDN 300 s, histórico sob demanda. Build aprovado, 575 testes passaram e 1 ignorado. Na validação local com dados reais, Nürburgring teve 19 voltas e Watkins Glen 24, sem novos downloads de telemetria para os rankings. Acompanhar o primeiro acesso após a virada. Invalidação por tag continua global.

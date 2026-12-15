@@ -1,6 +1,6 @@
 # Racing Analytics — contexto do projeto
 
-15/12/2026 — Na Visão Geral, antes de haver telemetria utilizável na semana regular, WeekHistory mostra as pistas do calendário com corridas e variação média de iRating por pista e carro. A série identifica o compromisso do calendário. O histórico usa pista e grupo de carros (GT3, GTP/LMP2 ou SF23), sem presumir a série das corridas passadas. A média exige duas corridas. O painel reutiliza o histórico do overview e mantém o fluxo de telemetria ao chegar atividade.
+15/12/2026 — A Visão Geral exibe o histórico da semana em uma linha de três colunas, na ordem Super Formula, GT3 e IMSA. Cada coluna agrega corrida e Δ médio de iRating nas pistas programadas, com média a partir de duas corridas. O grupo considera SF23, GT3 ou GTP/LMP2 conforme o calendário, sem inferir a série histórica. Funciona antes da primeira volta e ativa a seleção de telemetria com atividade.
 
 14/12/2026 — A telemetria ativa, o plano e a comparação seguem a temporada do calendário oficial até a Semana 13 inclusive. Testes não entram em resultados de corrida ou iRating. Na semana de testes, a comparação começa pelas pistas mais recentes com pelo menos dois carros elegíveis nessa semana. As demais usam a temporada inteira e o histórico continua selecionável. A temporada nova abre mesmo sem voltas. Cache compartilhado sob demanda conforme docs/CACHE.md.
 

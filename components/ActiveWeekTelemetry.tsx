@@ -1,7 +1,7 @@
 "use client";
 
 import WeekHistory from "./overview/WeekHistory";
-import type { CarHistory } from "@/lib/week-history";
+import type { WeekHistoryItem } from "@/lib/week-history";
 import { MapPin } from "lucide-react";
 import { fetchPanel, usePanelRevision, invalidatePanels } from "@/lib/panel-cache";
 
@@ -82,16 +82,7 @@ const isSf23 = (name: string) => /super formula sf23/i.test(name);
 
 export type EmbeddedBadge = "sf" | "gt3" | "imsa";
 export type LastRaceHint = { car?: string | null; track?: string | null; series?: string | null; ratingCategory?: string | null };
-export type EmbeddedWeekContext = {
-  key: string;
-  kind?: string;
-  series: string;
-  track: string;
-  cars: CarHistory[];
-  avg: number | null;
-  races: number;
-  isFormula: boolean;
-};
+
 
 function badgeOfCombination(item: Combination): EmbeddedBadge {
   if (isSf23(item.car.name) || item.car.category === "formula" || /super formula/i.test(item.car.name)) return "sf";
@@ -99,11 +90,7 @@ function badgeOfCombination(item: Combination): EmbeddedBadge {
   return "gt3";
 }
 
-function badgeOfWeekContext(ctx: EmbeddedWeekContext): EmbeddedBadge {
-  if (ctx.kind === "sf23" || ctx.isFormula || /super formula|sf23/i.test(ctx.series)) return "sf";
-  if (ctx.kind === "imsa" || /imsa|gtp|lmp2/i.test(ctx.series)) return "imsa";
-  return "gt3";
-}
+
 
 function badgeOfLastRace(hint: LastRaceHint | null | undefined): EmbeddedBadge | null {
   if (!hint) return null;
@@ -133,7 +120,7 @@ export default function ActiveWeekTelemetry({
 }: {
   embedded?: boolean;
   lastRace?: LastRaceHint | null;
-  weeklyContexts?: EmbeddedWeekContext[];
+  weeklyContexts?: WeekHistoryItem[];
 } = {}) {
   const [data, setData] = useState<ActiveWeekData | null>(null);
   const [selectedKey, setSelectedKey] = useState("");
@@ -398,33 +385,8 @@ export default function ActiveWeekTelemetry({
           {testWeek ? (
             <span className="ng-kicker">{data?.week?.seasonName} · Semana 13 · Testes</span>
           ) : weeklyContexts.length > 0 ? (
-            <div className="ngo-ctx-badges" role="group" aria-label="Contextos da semana">
-              {weeklyContexts.map((ctx) => {
-                const badge = badgeOfWeekContext(ctx);
-                const isActive = activeBadge === badge && (!selected || normalizeMatch(selected.track.name).includes(normalizeMatch(ctx.track)) || normalizeMatch(ctx.track).includes(normalizeMatch(selected.track.name)) || badgeContexts.length <= 1);
-                return (
-                  <button
-                    key={ctx.key}
-                    type="button"
-                    className="ngo-ctx-badge"
-                    aria-pressed={isActive}
-                    onClick={() => selectBadge(badge, ctx.track)}
-                  >
-                    <span className="ngo-context-bar" style={{ background: badge === "sf" ? "var(--ng-formula)" : "var(--ng-sports)" }} />
-                    <span className="ngo-ctx-badge-text">
-                      <span className="ngo-ctx-badge-track">{ctx.track}</span>
-                      <span className="ngo-ctx-badge-sub">{ctx.series} · {ctx.avg === null ? "sem histórico" : `${ctx.races} corridas`}</span>
-                    </span>
-                    <span className="ngo-ctx-badge-avg">
-                      <span style={{ color: ctx.avg === null ? "var(--ng-muted)" : ctx.avg >= 0 ? "var(--ng-gain)" : "var(--ng-loss)" }}>
-                        {ctx.avg === null ? "—" : `${ctx.avg > 0 ? "+" : ""}${ctx.avg.toFixed(1).replace(".", ",")}`}
-                      </span>
-                      <small>iR médio</small>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <WeekHistory contexts={weeklyContexts} active={activeBadge === "sf" ? "sf23" : activeBadge}
+              onSelect={ctx => selectBadge(ctx.kind === "sf23" ? "sf" : ctx.kind, ctx.track)} />
           ) : (
             <SegmentedControl
               ariaLabel="Contexto da semana ativa"

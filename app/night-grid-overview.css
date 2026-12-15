@@ -107,22 +107,6 @@
 .ngo-pressure-panel { flex: 1 1 260px; min-height: 0; gap: var(--space-2); }
 .ngo-telem-panel { gap: var(--space-3); }
 .ngo-telem-head-stack { display: flex; flex-direction: column; gap: var(--space-2); }
-.ngo-ctx-badges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
-.ngo-ctx-badge {
-  display: flex; align-items: center; gap: 10px; padding: 9px 11px; text-align: left;
-  background: var(--ng-card-2); border: 1px solid var(--ng-border); border-radius: var(--ng-radius-control);
-  color: var(--ng-text); cursor: pointer; min-width: 0; transition: border-color .15s, background .15s, transform var(--t-fast, 120ms ease);
-}
-.ngo-ctx-badge:hover { border-color: var(--ng-tooltip-border); }
-.ngo-ctx-badge:active { transform: scale(0.985); }
-.ngo-ctx-badge:focus-visible { outline: 2px solid var(--ng-reference); outline-offset: 2px; }
-.ngo-ctx-badge[aria-pressed="true"] { border-color: var(--ng-reference); background: rgba(45, 226, 230, .08); }
-.ngo-ctx-badge-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-.ngo-ctx-badge-track { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ngo-ctx-badge-sub { font-size: 11px; color: var(--ng-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ngo-ctx-badge-avg { text-align: right; display: flex; flex-direction: column; flex-shrink: 0; }
-.ngo-ctx-badge-avg span { font-family: var(--ng-font-display); font-weight: 700; font-size: 15px; line-height: 1.1; }
-.ngo-ctx-badge-avg small { font-size: 10px; color: var(--ng-soft); }
 .ngt-embedded .ngt-lap-grid-embedded { grid-template-columns: minmax(0, 1fr); }
 .ngt-embedded .ngt-map-compact { min-height: 0; padding: 14px 16px; gap: 6px; }
 .ngt-embedded .ngt-map-wrap-embedded { height: 210px; min-height: 210px; }
@@ -139,7 +123,6 @@
 .ngt-compact .ngt-row-range { font-size: 11px; }
 @media (max-width: 1180px) {
   .ngo-hero-split { grid-template-columns: minmax(0, 1fr); }
-  .ngo-ctx-badges { grid-template-columns: minmax(0, 1fr); }
   .ngt-compact .ngt-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* Deep Dive -> Histórico: linhas compactas e painéis com mesma altura por linha */
@@ -244,27 +227,26 @@
 }
 .ngo-class-split { margin-top: 0; }
 
-/* Calendar cards are independent of this week's lap availability. */
-.ngo-week-history { display: grid; gap: 10px; min-width: 0; container-type: inline-size; }
-.ngo-history-heading, .ngo-history-card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.ngo-history-heading { color: var(--ng-muted); font-size: 13px; flex-wrap: wrap; gap: 4px 12px; }
-.ngo-history-heading span { font-size: 12px; }
-.ngo-history-card { background: var(--ng-card-2); border: 1px solid var(--ng-border); border-radius: 14px; padding: 14px 16px; min-width: 0; }
-.ngo-history-card header { padding-left: 13px; position: relative; }
-.ngo-history-card header::before { content: ""; position: absolute; inset: 1px auto 1px 0; width: 4px; border-radius: 4px; background: var(--ng-sports); }
-.ngo-history-card[data-formula="true"] header::before { background: var(--ng-formula); }
-.ngo-history-series { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--ng-sports); }
-.ngo-history-card[data-formula="true"] .ngo-history-series { color: var(--ng-formula); }
-.ngo-history-card h3 { font: 600 16px/1.25 var(--ng-font-body); margin: 3px 0 0; overflow-wrap: anywhere; }
-.ngo-history-total { display: grid; justify-items: end; flex: none; color: var(--ng-muted); font-size: 12px; }
-.ngo-history-total strong { font: 700 20px/1.2 var(--ng-font-display); }
-.ngo-history-card ul { list-style: none; padding: 8px 0 0; margin: 12px 0 0; border-top: 1px solid var(--ng-border); }
-.ngo-history-card li { display: grid; grid-template-columns: minmax(0,1fr) auto 60px; align-items: baseline; gap: 12px; padding: 4px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
-.ngo-history-card li > :not(:first-child) { text-align: right; color: var(--ng-muted); }
-.ngo-history-card li > span:nth-child(2) { font-size: 12px; }
-@container (max-width: 400px) {
-  .ngo-history-card { padding: 12px; }
-  .ngo-history-card h3 { font-size: 14px; }
-  .ngo-history-card li { grid-template-columns: minmax(0,1fr) auto 48px; gap: 6px; font-size: 12px; }
-  .ngo-history-card li > span:nth-child(2) { font-size: 11px; }
+.ngo-week-history { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 9px; container-type: inline-size; }
+.ngo-history-card {
+  display: grid; grid-template-rows: auto 1fr auto; gap: 7px; min-width: 0;
+  padding: 12px; border: 1px solid var(--ng-border); border-radius: 12px;
+  background: var(--ng-card-2); color: var(--ng-text); text-align: left; font: inherit;
+}
+button.ngo-history-card { cursor: pointer; }
+button.ngo-history-card:hover { border-color: var(--ng-tooltip-border); }
+button.ngo-history-card:focus-visible { outline: 2px solid var(--ng-reference); outline-offset: 2px; }
+.ngo-history-card[aria-pressed="true"] { border-color: var(--ng-reference); background: rgba(45, 226, 230, .08); }
+.ngo-history-category { color: var(--ng-sports); font-size: 13px; font-weight: 700; }
+.ngo-history-card[data-kind="sf23"] .ngo-history-category { color: var(--ng-formula); }
+.ngo-history-track { font-size: 14px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.ngo-history-stats { display: flex; align-items: flex-end; justify-content: space-between; gap: 4px; color: var(--ng-muted); font-size: 12px; }
+.ngo-history-delta { display: grid; text-align: right; font-size: 11px; }
+.ngo-history-delta strong { font: 700 19px/1.2 var(--ng-font-display); }
+@container (max-width: 525px) {
+  .ngo-history-card { padding: 10px 6px; gap: 6px; text-align: center; }
+  .ngo-history-category { font-size: 11px; }
+  .ngo-history-track { font-size: 12px; }
+  .ngo-history-stats { flex-direction: column; align-items: center; font-size: 11px; }
+  .ngo-history-delta { text-align: center; font-size: 10px; }
 }

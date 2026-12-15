@@ -13,7 +13,7 @@ import type { KpiCategory, KpiTone } from "@/components/ui";
 import RaceScatter from "@/components/overview/RaceScatter";
 import LatestRaces from "@/components/overview/LatestRaces";
 import { summarizeWeekHistory } from "@/lib/week-history";
-import ActiveWeekTelemetry, { type EmbeddedWeekContext } from "@/components/ActiveWeekTelemetry";
+import ActiveWeekTelemetry from "@/components/ActiveWeekTelemetry";
 import { WeekPressureBars } from "@/components/debriefs/DebriefCharts";
 import { useIsMobile } from "@/lib/use-is-mobile";
 import { signedNumber } from "@/components/overview/format";
@@ -113,10 +113,6 @@ function scheduledContextMatches(context: ScheduledWeekContext, row: HistoricalR
   if (context.kind === "sf23") return /\bSF23\b|super formula 23/i.test(row.car);
   if (context.kind === "imsa") return row.carClass === "GTP" || row.carClass === "LMP2";
   return row.carClass === "GT3";
-}
-
-function stripFixedSuffix(series: string) {
-  return series.replace(/\s*[-–—]?\s*\(?fixed\)?\s*$/i, "").trim();
 }
 
 function shortSeason(name: string) {
@@ -279,10 +275,9 @@ export default function Home() {
     if (!carClassByCar.has(row.car)) carClassByCar.set(row.car, row.carClass);
   }
   const scheduledContexts = data.weeklyContexts ?? [];
-  const weeklyContexts = (scheduledContexts.length
+  const weeklyContexts = summarizeWeekHistory(scheduledContexts.length
     ? scheduledContexts.map((context) => ({
       kind: context.kind,
-      series: context.series,
       track: context.track,
       matches: (row: HistoricalRow) => scheduledContextMatches(context, row),
     }))
@@ -290,18 +285,10 @@ export default function Home() {
     const carClass = carClassByCar.get(race.car) ?? null;
     return {
       kind: /super formula/i.test(race.car) ? "sf23" : (carClass === "GTP" || carClass === "LMP2") ? "imsa" : "gt3",
-      series: stripFixedSuffix(race.series ?? race.car),
       track: race.track,
       matches: (row: HistoricalRow) => row.track === race.track && (carClass ? row.carClass === carClass : row.car === race.car),
     };
-  })).reduce<EmbeddedWeekContext[]>((items, context) => {
-    const key = `${context.series}::${context.track}`;
-    if (items.some((item) => item.key === key)) return items;
-    const contextRows = data.historical.filter(context.matches);
-    const isFormula = contextRows.length > 0 ? contextRows.every((row) => /super formula/i.test(row.car)) : /super formula|formula/i.test(context.series);
-    items.push({ key, kind: context.kind, series: context.series, track: context.track, ...summarizeWeekHistory(contextRows), isFormula });
-    return items;
-  }, []).filter((item) => pageFilter === "all" || (pageFilter === "formula") === item.isFormula).slice(0, 3);
+  }), data.historical).filter((item) => pageFilter === "all" || (pageFilter === "formula") === item.isFormula);
 
   // ---- Night Grid: dados dos KPIs (mesmas fontes de antes: data.kpis, data.streaks, data.weekly, data.races)
   const prevShort = previousLabel.replace(/^\d{4}\s*/, "");

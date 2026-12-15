@@ -1,21 +1,21 @@
 import { expect, it } from "vitest";
 import { summarizeWeekHistory } from "./week-history";
 
-it("combines a car across rating categories and weights the average by race count", () => {
-  const rows = [
-    { car: "Honda", races: 33, delta: 31 },
-    { car: "Toyota", races: 7, delta: -50 },
-    { car: "Honda", races: 1, delta: 10 },
-  ];
-  const result = summarizeWeekHistory(rows);
-  expect(result.cars).toEqual([{ car: "Honda", races: 34, delta: 41 }, rows[1]]);
-  expect(result.races).toBe(41);
-  expect(result.avg).toBeCloseTo(-9 / 41);
-  expect(rows[0].races).toBe(33);
+const event = (kind: string, track: string) => ({ kind, track, matches: (row: { track: string }) => row.track === track });
+const gt3 = event("gt3", "Monza");
+
+it("shows the three categories in a fixed order, grouping cars and ignoring duplicate events", () => {
+  const result = summarizeWeekHistory([gt3, event("imsa", "Watkins Glen"), gt3, event("sf23", "Silverstone")], [
+    { track: "Monza", car: "McLaren", races: 6, delta: -92 },
+    { track: "Monza", car: "Ferrari", races: 2, delta: 19 },
+    { track: "Spa", car: "Ferrari", races: 1, delta: 100 },
+  ]);
+  expect(result.map(item => item.series)).toEqual(["Super Formula", "GT3", "IMSA"]);
+  expect(result[1]).toMatchObject({ track: "Monza", races: 8, avg: -73 / 8 });
+  expect(result[0]).toMatchObject({ track: "Silverstone", races: 0, avg: null });
 });
 
-it("keeps the scheduled context without inventing a trend for zero or one race", () => {
-  expect(summarizeWeekHistory([])).toEqual({ cars: [], avg: null, races: 0 });
-  const single = { car: "A", races: 1, delta: 7 };
-  expect(summarizeWeekHistory([single])).toEqual({ cars: [single], avg: null, races: 1 });
+it("keeps the race count without publishing an average for a single race", () => {
+  const result = summarizeWeekHistory([gt3], [{ track: "Monza", races: 1, delta: 7 }]);
+  expect(result[0]).toMatchObject({ races: 1, avg: null });
 });
