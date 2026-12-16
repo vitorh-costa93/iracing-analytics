@@ -481,7 +481,16 @@ export default function ActiveWeekTelemetry({
                 : null}
             </Panel>
           )}
-          <Panel className={embedded ? "ngt-map-compact" : "ngt-tall"} kicker="Track Position" title={`${selected.track.name} · ${selected.car.name}`} subtitle={embedded ? "Clique em uma curva no mapa ou na lista abaixo para ver o detalhe." : "A bolinha segue o ponto do gráfico · gire para ampliar, arraste para mover"}>
+          <Panel className={embedded ? "ngt-map-compact" : "ngt-tall"} kicker="Track Position" title={`${selected.track.name} · ${selected.car.name}`}
+            subtitle={!embedded ? "A bolinha segue o ponto do gráfico · gire para ampliar, arraste para mover"
+              : comparison && selected.bestLap ? (
+                <span className="ngo-lap-times">
+                  <span>Você <strong>{formatLapTime(selected.bestLap.lapTime)}</strong></span>
+                  <span title="Tempo estimado pela telemetria da referência">Ref. <strong>{formatLapTime(comparison.estimatedReferenceTime)}</strong></span>
+                  <span title="Sua volta menos a referência" data-tone={comparison.estimatedGap > 0 ? "loss" : "gain"}>Δ <strong>{formatSignedSeconds(comparison.estimatedGap)}</strong></span>
+                  <span className="ngo-lap-hint">Clique em uma curva para ver o detalhe.</span>
+                </span>
+              ) : "Clique em uma curva no mapa ou na lista abaixo para ver o detalhe."}>
             <div className={embedded ? "ngt-map-wrap ngt-map-wrap-embedded" : "ngt-map-wrap"}>
               {trace ? <LapMap trace={trace} referenceTrace={referenceTrace} trackId={selected.track.id} variant="position" hoverDistance={hover} markers={markers} onMarkerClick={openSectionById} width={embedded ? 560 : 380} height={embedded ? 210 : 330} preferLandscape={embedded} />
                 : <div className="ngt-map-empty">{traceLoading ? "Carregando o mapa…" : "Mapa indisponível sem telemetria."}</div>}

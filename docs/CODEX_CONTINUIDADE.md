@@ -1,5 +1,8 @@
 # Continuidade — iracing-analytics
 
+## Tempos no mapa da semana — 16/12/2026
+- ActiveWeekTelemetry.tsx e night-grid-overview.css reutilizam o subtítulo para tempos e delta. Mantida a altura de 301 px em Watkins Glen no desktop. Sem mudanças de API. Validar a faixa de 320 a 1920 px ao alterar o cabeçalho.
+
 ## Race Debrief parcial — 16/12/2026
 - A rota race-debrief e RaceDebriefView separam a lista da análise de voltas. O limite de cinco voltas em lib/race-debrief-laps.ts vale só para a análise. Cache v4. Testados link direto, campo da corrida e alternância entre resumo e análise completa. Build aprovado, 585 testes passaram e 1 foi ignorado.
 

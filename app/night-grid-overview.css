@@ -109,6 +109,23 @@
 .ngo-telem-head-stack { display: flex; flex-direction: column; gap: var(--space-2); }
 .ngt-embedded .ngt-lap-grid-embedded { grid-template-columns: minmax(0, 1fr); }
 .ngt-embedded .ngt-map-compact { min-height: 0; padding: 14px 16px; gap: 6px; }
+.ngt-map-compact .ng-panel-head-text { width: 100%; container-type: inline-size; }
+.ngo-lap-times { display: flex; align-items: center; gap: 14px; white-space: nowrap; line-height: 15px; }
+.ngo-lap-times strong { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ng-text); }
+.ngo-lap-times [title]:not([data-tone]) strong { color: var(--ng-reference); }
+.ngo-lap-times [data-tone="gain"] strong { color: var(--ng-gain); }
+.ngo-lap-times [data-tone="loss"] strong { color: var(--ng-loss); }
+.ngo-lap-hint { margin-left: auto; }
+@container (max-width: 590px) {
+  .ngo-lap-hint { display: none; }
+}
+@container (max-width: 330px) {
+  .ngo-lap-times { gap: 4px; justify-content: space-between; font-size: 10px; }
+  .ngo-lap-times strong { font-size: 11px; }
+}
+@container (max-width: 240px) {
+  .ngo-lap-times > span:not(.ngo-lap-hint) { display: grid; }
+}
 .ngt-embedded .ngt-map-wrap-embedded { height: 210px; min-height: 210px; }
 /* Curva a Curva compacto na Visão Geral: 4 KPIs em linha única, sem coluna "Em uma frase" e linhas mais baixas */
 .ngt-compact { padding: 14px 16px; gap: 8px; }

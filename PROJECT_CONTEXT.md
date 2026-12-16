@@ -1,5 +1,7 @@
 # Racing Analytics — contexto do projeto
 
+16/12/2026 — O subtítulo do mapa semanal na Visão Geral mostra a volta selecionada, o tempo estimado da referência e o delta (piloto menos referência). Usa compareLaps sem novas consultas. O saldo de ganhos da seção Curva a Curva usa a convenção inversa.
+
 16/12/2026 — Race Debrief lista as 40 corridas mais recentes, incluindo abandonos com zero voltas. Abaixo de cinco voltas completas, exibe o resultado, o iRating, incidentes, melhor volta oficial se houver e o campo disponível. A seleção automática ainda prioriza corridas com telemetria.
 
 16/12/2026 — WeekHistory exibe categoria, pista, bandeira com quantidade de corridas e Δ médio em uma linha por card. Nomes completos e métricas ficam no título e no rótulo acessível. A faixa permite rolagem horizontal em espaços de até 505 px.
