@@ -1,5 +1,8 @@
 # Continuidade — iracing-analytics
 
+## Histórico semanal compacto — 16/12/2026
+- WeekHistory.tsx e night-grid-overview.css mantêm a seleção e os dados da semana em cards de 46 px. Conferidos desktop e celular com rolagem na faixa. 585 testes passaram e 1 foi ignorado.
+
 ## Cards da semana — 15/12/2026
 - WeekHistory e lib/week-history.ts agrupam pistas e corridas em três colunas na mesma linha, Super Formula, GT3 e IMSA. Sem chamadas adicionais. Build e 584 testes aprovados, 1 ignorado. Conferidos os totais de 41, 8 e 31 corridas e o alinhamento a 1440 e 390 px.
 
