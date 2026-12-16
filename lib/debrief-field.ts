@@ -42,11 +42,15 @@ const isStarter = (row: FieldResultRow) => (row.laps_complete ?? 0) > 0 && row.f
 /** Posição prevista pelo iRating = quantos da classe têm iRating maior + 1; o Δ esperado é o que a
  * fórmula daria ao piloto terminando nessa posição, com o resto do grid nos lugares em que terminou. */
 export function expectedDeltaFor(classRows: FieldResultRow[], me: FieldResultRow): number | null {
-  if (!me.oldi_rating || me.oldi_rating <= 0 || !isStarter(me)) return null;
+  if (!me.oldi_rating || me.oldi_rating <= 0) return null;
+  // Uma queda antes da primeira volta também pode custar iRating. Na simulação
+  // o piloto termina na posição prevista, sem alterar as voltas reais da corrida.
+  const ratedExit = (me.newi_rating ?? 0) > 0 && me.newi_rating !== me.oldi_rating;
+  if (!isStarter(me) && !ratedExit) return null;
   const rated = classRows.filter((row) => (row.oldi_rating ?? 0) > 0);
   if (rated.length < MIN_RATED_FOR_EXPECTED) return null;
-  const starters = classRows.filter(isStarter);
-  const nonStarters = classRows.filter((row) => !isStarter(row));
+  const starters = classRows.filter((row) => row === me || isStarter(row));
+  const nonStarters = classRows.filter((row) => row !== me && !isStarter(row));
   const expectedPosition = Math.min(rated.filter((row) => (row.oldi_rating ?? 0) > me.oldi_rating!).length + 1, starters.length);
   const others = starters.filter((row) => row !== me).sort((a, b) => a.finish_position_in_class! - b.finish_position_in_class!);
   const order = [...others.slice(0, expectedPosition - 1), me, ...others.slice(expectedPosition - 1)];

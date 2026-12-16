@@ -31,6 +31,16 @@ describe("raceFieldMetrics", () => {
     expect(metrics.has(3)).toBe(false);
   });
 
+  it("compara uma perda antes da primeira volta com a mesma previsão de uma chegada", () => {
+    const metrics = raceFieldMetrics([...field(5, 0, 3150, 3060), ...field(6, 20, 3150, 3160)]);
+    const exit = metrics.get(5)!;
+    expect(exit.expectedDelta).not.toBeNull();
+    expect(exit.expectedDelta).toBe(metrics.get(6)!.expectedDelta);
+    expect(exit.residual).toBe(-90 - exit.expectedDelta!);
+    expect(exit.lapsRatio).toBe(0);
+    expect(raceFieldMetrics(field(7, 0)).get(7)!.expectedDelta).toBeNull();
+  });
+
   it("sem iRating do piloto não inventa resultado esperado", () => {
     const metric = raceFieldMetrics(field(4, 20, 0, 0)).get(4)!;
     expect(metric.expectedDelta).toBeNull();

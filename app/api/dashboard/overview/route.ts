@@ -5,7 +5,6 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { CACHE_TAGS, cachedJson, invalidate, noStoreJson } from "@/lib/cache";
 import { aggregateWinnerGapByTrack, dropEarlyExitRaces, parseLapTimeSeconds, type WinnerGapRace } from "@/lib/winner-gap";
 import { fieldMetricsFor } from "@/lib/debrief-field-data";
-import type { RaceInput } from "@/lib/race-engineer-analysis";
 
 // 31/08/2026: "o iRating segue desatualizado... a tabela no fim dessa aba já contém as duas corridas
 // que fiz hoje" -- without this, the route has no dynamic-only API call to force Next.js to treat it
@@ -538,8 +537,10 @@ async function handleGet(request: Request) {
       if (existing === undefined || pace < existing) fallbackPaceSecondsByCar.set(row.car_name, pace);
     }
 
+    const seasonFieldMetrics = await fieldMetricsFor(currentSeasonRaces);
     const races = currentSeasonRaces.map((row) => ({
       id: row.irstats_race_id,
+      residual: seasonFieldMetrics.get(row.irstats_race_id)?.residual ?? null,
       startedAt: row.raced_at,
       endedAt: row.raced_at,
       durationMinutes: estimateDurationMinutes(row, fallbackPaceSecondsByCar),
@@ -640,7 +641,6 @@ async function handleGet(request: Request) {
       sports_car: streakStats(career.filter((row) => row.category === "sports_car")),
     };
 
-    const seasonFieldMetrics = await fieldMetricsFor(currentSeasonRaces as unknown as RaceInput[]);
     function expectedVsRealStats(category: "formula_car" | "sports_car") {
       let realDelta = 0;
       let expectedDelta = 0;
@@ -1165,4 +1165,4 @@ async function handleGet(request: Request) {
   }
 }
 
-export const GET = withDurableCache(handleGet, { version: "overview-v1", tags: [CACHE_TAGS.results], ttlSeconds: 120, validUntil: analyticsValidUntil });
+export const GET = withDurableCache(handleGet, { version: "overview-v2", tags: [CACHE_TAGS.results], ttlSeconds: 120, validUntil: analyticsValidUntil });

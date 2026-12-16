@@ -10,6 +10,8 @@
 
 14/12/2026 — Deep Dive usa destaque sem sublinhado e filtros responsivos com rótulos. A abertura da comparação consulta a lista e inclui os dados compactos da primeira pista quando disponíveis no cache compartilhado. Em falta, os filtros aparecem antes do cálculo. Os traços individuais continuam separados e sob demanda.
 
+16/12/2026 — Resultado vs Esperado soma, por licença e temporada, o Δ real de iRating menos o Δ estimado pela fórmula comunitária para a posição por iRating pré-corrida na classe. Inclui saídas sem volta completa quando há mudança de iRating. As barras mostram a diferença das últimas 12 corridas calculáveis.
+
 11/12/2026 — A preparação após publicação e após escritas usa a lista compartilhada de cinco rotas de metadados. A varredura de comparações, relatórios e debriefs consumia leituras de telemetria em segundo plano. Comparação sob demanda indica bloqueio diário sem persistir respostas parciais e exibe o filtro mesmo com uma única semana.
 
 Em 11/12/2026, a telemetria e setups IBT da semana 13 passaram a ser associados à temporada anterior para permitir ingestão e comparação; o filtro da Comparação de Carros apresenta a semana 13, e treinos continuam sem contar como corridas. A temporada 2027 S1 começa em 15/12/2026 00:00 UTC, conforme as notas oficiais de lançamento da iRacing (https://support.iracing.com/support/solutions/articles/31000180089-2027-season-1-initial-release-notes-2026-12-08-01-); o ID 36 consta em `v_season_calendar`.

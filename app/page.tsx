@@ -89,7 +89,7 @@ type DashboardData = {
   historical: HistoricalRow[];
   weeklyContexts: ScheduledWeekContext[];
   featureAvailability: { wins: boolean; winsReason: string };
-  races: Array<{ id: number; startedAt: string; endedAt: string; durationMinutes: number | null; delta: number | null; ratingCategory: "formula_car" | "sports_car" | null; series: string | null; car: string; track: string; seasonWeek?: number | null; bestLap: string | null; startPosition: number | null; finishPosition: number | null }>;
+  races: Array<{ id: number; residual: number | null; startedAt: string; endedAt: string; durationMinutes: number | null; delta: number | null; ratingCategory: "formula_car" | "sports_car" | null; series: string | null; car: string; track: string; seasonWeek?: number | null; bestLap: string | null; startPosition: number | null; finishPosition: number | null }>;
   streaks: {
     formula_car: { current: number; best: number };
     sports_car: { current: number; best: number };
@@ -138,7 +138,7 @@ export default function Home() {
   const revision = usePanelRevision();
   const loadDashboard = useCallback(async () => {
     const version = panelRevision();
-    const cacheKey = "iracing-dashboard-overview-v3";
+    const cacheKey = "iracing-dashboard-overview-v4";
     if (version === 0) {
       try {
         const cached = window.localStorage.getItem(cacheKey);
@@ -329,11 +329,11 @@ export default function Home() {
         tone: (race.finishPosition === 1 ? "gain" : "neutral") as KpiTone,
       };
     });
-    const recentRows = rows.slice(-12);
+    const recentRows = rows.flatMap((race) => race.residual == null ? [] : [{ ...race, residual: race.residual }]).slice(-12);
     const barDetails = recentRows.map((race) => ({
-      title: race.delta !== null ? `${signedNumber(race.delta)} iRating` : "Sem Δ iRating",
+      title: `${signedNumber(race.residual)} iR vs. esperado`,
       subtitle: `${shortRaceDate(race.startedAt)} · ${race.track}`,
-      tone: toneOf(race.delta),
+      tone: toneOf(race.residual),
     }));
     return {
       key,
@@ -355,10 +355,10 @@ export default function Home() {
           description={`Vitórias registradas · ${prevShort}: ${kpi.wins.previous?.toLocaleString("pt-BR") ?? "—"}`} />,
         <KpiCard key="rvse" category={key} label="Resultado vs Esperado"
           value={rvseTotal === null ? "—" : signedNumber(rvseTotal)}
-          trend={rvse && rvse.realDelta !== null && rvse.expectedDelta !== null ? `Real ${signedNumber(rvse.realDelta)} vs. Esp ${signedNumber(rvse.expectedDelta)}` : "Sem campo importado"}
+          trend={rvse && rvse.realDelta !== null && rvse.expectedDelta !== null ? `Real ${signedNumber(rvse.realDelta)} · Esperado ${signedNumber(rvse.expectedDelta)}` : rows.length ? "Sem estimativa disponível" : "Sem corridas na temporada"}
           trendTone={toneOf(rvseTotal)}
-          sparkline={recentRows.length ? { kind: "bars", values: recentRows.map((race) => race.delta ?? 0), details: barDetails } : undefined}
-          description={rvse && rvse.races > 0 ? `${rvse.races} corridas · média ${signedNumber(rvse.residualAvg ?? 0, 1)}/corrida` : "Importe o campo via agente"} />,
+          sparkline={recentRows.length ? { kind: "bars", values: recentRows.map((race) => race.residual), details: barDetails } : undefined}
+          description={rvse && rvse.races > 0 ? `${rvse.races} de ${rows.length} ${rows.length === 1 ? "corrida" : "corridas"} · média ${signedNumber(rvse.residualAvg ?? 0, 1)}` : "Δ real menos o esperado na classe"} />,
       ],
     };
   });

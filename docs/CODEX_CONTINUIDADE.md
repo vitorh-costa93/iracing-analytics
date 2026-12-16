@@ -15,6 +15,9 @@
 ## Deep Dive — 14/12/2026
 - Navegação sem sublinhado e filtros responsivos. TelemetryTabs abre a aba da URL diretamente. CarCompareView recebe o primeiro resultado do cache compartilhado junto à lista quando disponível. Publicado em PRD (0f17301), build aprovado, 567 testes passaram e 1 ignorado. Em 1440 e 390 px a abertura fez uma chamada de comparação em 1,13–2,82 s. Watkins Glen GT3 S13 mostrou 5 carros e 24 voltas plausíveis. Duas trocas de filtro levaram 0,17 s com CDN HIT e até 5,77 s com STALE. Acompanhar latência na revalidação sem ampliar orçamento de Storage.
 
+## Resultado vs Esperado — 16/12/2026
+- lib/debrief-field.ts inclui saídas com variação de iRating antes da primeira volta. Overview e app/page.tsx exibem diferenças por corrida e cobertura. Build e 585 testes aprovados, 1 ignorado. Exemplo +10 menos +20 validado. Conferir cards após publicação.
+
 ## Consumo de telemetria — 11/12/2026
 - GitHub Actions executava consultas históricas após deploy. scripts/warm-analytics.mjs e lib/analytics-warm.ts passam a compartilhar cinco rotas leves. Comparação carrega só a classe selecionada, mostra a semana única e sinaliza limite sem gravar resultado parcial. Verificar preparação na publicação e os quatro GT3 após renovação UTC.
 

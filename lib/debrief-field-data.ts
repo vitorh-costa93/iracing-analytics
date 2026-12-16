@@ -12,7 +12,7 @@ const CHUNK = 40;
 const SELECT = "subsession_id,cust_id,car_class_id,laps_complete,best_lap_time,oldi_rating,newi_rating,finish_position_in_class,is_me";
 const fail = (source: string, error: unknown): never => { const value = error && typeof error === "object" ? (error as Record<string, unknown>) : {}; throw new Error(source + ": " + (typeof value.message === "string" ? value.message : String(error))); };
 
-export async function fieldMetricsFor(races: RaceInput[]): Promise<Map<number, RaceFieldMetric>> {
+export async function fieldMetricsFor(races: Pick<RaceInput, "irstats_race_id">[]): Promise<Map<number, RaceFieldMetric>> {
   const ids = [...new Set(races.map((race) => race.irstats_race_id).filter((id): id is number => typeof id === "number"))];
   const rows: FieldResultRow[] = [];
   for (let i = 0; i < ids.length; i += CHUNK) {
