@@ -8,6 +8,14 @@ function fixture(){
 describe('native telemetry boundary',()=>{
  it('accepts bounded full lap and official season boundary',()=>{const t=parseAgentTelemetry(fixture(),42);expect(t.sessionType).toBe(3);expect(t.season.id).toBe('35');expect(t.key).toHaveLength(64);});
  it('accepts transition-week practice laps without changing their session type',()=>{const f=fixture();f.metadata.sessionType='Practice';f.metadata.startedAt='2026-12-11T12:00:00Z';f.metadata.endedAt='2026-12-11T12:01:40Z';const t=parseAgentTelemetry(f,42);expect(t.season.id).toBe('35');expect(t.sessionType).toBe(1);});
+ it('accepts the completed clock without changing the receipt identity',()=>{
+  const f=fixture();
+  const measured=parseAgentTelemetry({...f,lap:{...f.lap,officialTime:99.994}},42);
+  expect(measured.officialTime).toBe(99.994);
+  expect(measured.time).toBe(100);
+  expect(measured.key).toBe(parseAgentTelemetry(f,42).key);
+  expect(()=>parseAgentTelemetry({...f,lap:{...f.lap,officialTime:101}},42)).toThrow();
+ });
  it('rejects identity substitution',()=>expect(()=>parseAgentTelemetry(fixture(),43)).toThrow());
  it('rejects gzip bomb before parsing',()=>{const f=fixture();f.lap.csvGzipBase64=gzipSync(Buffer.alloc(2097153)).toString('base64');expect(()=>parseAgentTelemetry(f,42)).toThrow();});
  it('rejects inconsistent elapsed time',()=>{const f=fixture();f.lap.time=200;expect(()=>parseAgentTelemetry(f,42)).toThrow();});

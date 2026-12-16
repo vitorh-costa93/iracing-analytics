@@ -1423,13 +1423,13 @@ async function handleGet(request: Request) {
 
 const tags = [CACHE_TAGS.laps, CACHE_TAGS.results];
 // Current comparisons are retained across devices. The CDN keeps its shorter TTL.
-const options = { version: "comparison-v2", tags, ttlSeconds: 300 };
+const options = { version: "comparison-v3", tags, ttlSeconds: 300 };
 const currentOptions = { ...options, reuseClean: true, ttlSeconds: 6 * 3600, cdnSeconds: 300 };
 const historicalDetail = withDurableCache(handleGet, options);
 const currentDetail = withDurableCache(handleGet, currentOptions);
 const peekDetail = withDurableCache(handleGet, { ...currentOptions, lookupOnly: true });
 const lookupSeason = withDurableCache(handleGet, { ...currentOptions, lookupOnly: true, skipStale: true });
-const listOptions = { version: "comparison-list-v3", validUntil: (payload: unknown) =>
+const listOptions = { version: "comparison-list-v4", validUntil: (payload: unknown) =>
   (payload as { cacheValidUntil: number }).cacheValidUntil };
 const currentList = withDurableCache(handleGet, { ...currentOptions, ...listOptions });
 const historicalList = withDurableCache(handleGet, { ...options, ...listOptions });

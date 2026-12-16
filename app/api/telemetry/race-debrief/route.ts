@@ -39,7 +39,7 @@ export const maxDuration = 120;
 // segurança, depois do mesmo bug (rota estática congelada) confirmado em active-week/route.ts.
 export const dynamic = "force-dynamic";
 
-const CACHE_VERSION = 4; // 4 (28/09/2026): detector de microcorreções trocado (traction-events no geral, fallback ao vivo de telemetria) -- payloads calculados antes disso ficariam presos no número/telemetria antigos para sempre sem isso
+const CACHE_VERSION = 5; // Tempos registrados em ambos os lados da comparação.
 const CACHE_PREFIX = "race:";
 const MAX_CACHED_RACES = 30;
 const LIST_LIMIT = 40; // ~6 semanas de corridas: o seletor alcança corridas que já têm telemetria armazenada
@@ -195,7 +195,7 @@ function brakeRepeatShare(sections: SelfSection[], trackLengthMeters: number | n
 }
 
 async function referenceFor(driverId: string, carId: number, trackId: number) {
-  const { data, error } = await supabaseAdmin.from("telemetry_references").select("storage_path,uploaded_at").eq("driver_id", driverId).eq("car_id", carId).eq("track_id", trackId).order("uploaded_at", { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = await supabaseAdmin.from("telemetry_references").select("storage_path,uploaded_at,lap_time").eq("driver_id", driverId).eq("car_id", carId).eq("track_id", trackId).order("uploaded_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
   return data?.storage_path ? data : null;
 }
@@ -263,7 +263,7 @@ async function buildAnalysis(driverId: string, race: RaceRow, session: SessionRo
   const self = analyzeSelfConsistency(traces.map((item) => ({ lapNumber: item.lap.lapNumber, lapTime: item.lap.lapTime, trace: item.trace, microDistances: item.microDistances })), corners);
 
   // Referência do carro/pista: a volta que o PILOTO enviou (telemetry_references), não uma volta
-  // "da classe". Tempo estimado e microcorreções dela -- entra no MESMO pool acima (uma volta a mais
+  // "da classe". Tempo da volta e microcorreções dela -- entra no MESMO pool acima (uma volta a mais
   // não desloca a mediana por trecho de forma relevante) para ficar na mesma unidade do `micro` geral.
   let reference: { gap: number; microPerLap: number | null } | null = null;
   let referenceTrace: Trace | null = null;
@@ -271,11 +271,11 @@ async function buildAnalysis(driverId: string, race: RaceRow, session: SessionRo
     const refFull = await loadReference(source, onBlocked);
     if (refFull && coversLap(refFull)) {
       referenceTrace = decimate(refFull, ANALYSIS_POINTS);
-      const comparison = compareLaps(fastest.trace, referenceTrace, fastest.lap.lapTime, corners);
+      const comparison = compareLaps(fastest.trace, referenceTrace, fastest.lap.lapTime, corners, source.lap_time);
       if (comparison) {
         const withReference = detectSteeringCorrections([...traces.map((item) => item.tractionSamples), toRaceTractionSamples(refFull.points)]);
         const refCount = withReference.filter((event) => event.lapIndex === traces.length).length;
-        reference = { gap: comparison.estimatedReferenceTime - fastest.lap.lapTime, microPerLap: refCount || null };
+        reference = { gap: comparison.referenceTime - fastest.lap.lapTime, microPerLap: refCount || null };
       }
     }
   }
@@ -301,6 +301,7 @@ async function buildAnalysis(driverId: string, race: RaceRow, session: SessionRo
   return {
     version: CACHE_VERSION,
     laps: { bestFromLaps, cleanAverage, cleanLaps: clean.length, paceTrend },
+    referenceTime: source?.lap_time ?? null,
     referenceGap: reference ? Number(reference.gap.toFixed(3)) : null,
     micro: micro ? { perLap: micro.perLap, laps: micro.laps, reference: reference?.microPerLap ?? null } : null,
     sample: { telemetryLaps, lapsWithoutTelemetry, robust: telemetryLaps >= 10 },
@@ -349,6 +350,8 @@ async function composeDebrief(race: RaceRow, analysis: Analysis | null) {
     sections: [], sectors: null, sectorsMessage: null, discarded: [],
   };
   const bestLap = officialBest ?? analysis.laps.bestFromLaps;
+  const referenceGap = analysis.referenceTime != null && bestLap != null
+    ? Number((analysis.referenceTime - bestLap).toFixed(3)) : analysis.referenceGap;
   const winner = raceWinnerGap(race.fastest_lap_time, race.winner_fastest_lap_time);
   const { strengths, improvements } = strengthsAndImprovements({
     gridPosition: race.grid_position, finishPosition: race.finish_position, incidents: race.incidents, laps: race.laps,
@@ -360,7 +363,7 @@ async function composeDebrief(race: RaceRow, analysis: Analysis | null) {
     race: result,
     pace: {
       bestLap, cleanAverage: analysis.laps.cleanAverage, cleanLaps: analysis.laps.cleanLaps,
-      reference: analysis.referenceGap !== null ? { kind: "reference" as const, gap: analysis.referenceGap }
+      reference: referenceGap !== null ? { kind: "reference" as const, gap: referenceGap, estimated: analysis.referenceTime == null }
         : winner ? { kind: "winner" as const, gap: Number((-winner.seconds).toFixed(3)) } : null,
     },
     micro: analysis.micro,
@@ -401,7 +404,7 @@ async function handleGet(request: Request) {
     const raceLaps = lapsOfSession(allLaps, session, selected);
     const key = `${CACHE_PREFIX}${selected.irstats_race_id}`;
     const source = selected.car_id && selected.track_id ? await referenceFor(driverId, selected.car_id, selected.track_id) : null;
-    const setKey = lapSetKey(raceLaps) + (source ? "|" + source.uploaded_at : "");
+    const setKey = lapSetKey(raceLaps) + (source ? "|" + source.uploaded_at + "|" + (source.lap_time ?? "estimated") : "");
     let blocked = false;
 
     const memoryKey = `${driverId}|${key}|${CACHE_VERSION}|${setKey}`;
@@ -441,4 +444,4 @@ async function handleGet(request: Request) {
   }
 }
 
-export const GET = withDurableCache(handleGet, { version: "race-debrief-v4", tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef], ttlSeconds: 300 });
+export const GET = withDurableCache(handleGet, { version: "race-debrief-v5", tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef], ttlSeconds: 300 });

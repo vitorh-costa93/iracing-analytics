@@ -1,3 +1,4 @@
+import { parseTelemetryCsv } from "@/lib/telemetry-trace";
 import { CACHE_TAGS as T, cachedJson, noStoreJson, withInvalidate } from "@/lib/cache";
 import { withDurableCache } from "@/lib/durable-cache";
 import { NextRequest, NextResponse } from "next/server";
@@ -44,7 +45,7 @@ async function handleGet(request: NextRequest) {
     const { carId, trackId } = parseIds(request);
     const driverId = await currentDriverId();
     const { data: reference, error } = await supabaseAdmin.from("telemetry_references")
-      .select("storage_path, original_filename, channels, sample_count, uploaded_at")
+      .select("storage_path, original_filename, channels, sample_count, lap_time, uploaded_at")
       .eq("driver_id", driverId).eq("car_id", carId).eq("track_id", trackId).maybeSingle();
     if (error) throw error;
     if(reference&&/(?:^|[^a-z])(?:q|qual|quali|qualy|qualify|qualifying)(?:[^a-z]|$)/i.test(reference.original_filename))return cachedJson({status:'unavailable',reference:null,message:'Referência de quali não utilizada; aguardando referência de corrida.'},{sMaxAge:60,swr:300,tags:[T.telemetryRef]});
@@ -59,7 +60,7 @@ async function handleGet(request: NextRequest) {
   }
 }
 
-export const GET = withDurableCache(handleGet, { version: "reference-v1", tags: [T.telemetryRef], ttlSeconds: 3600 });
+export const GET = withDurableCache(handleGet, { version: "reference-v2", tags: [T.telemetryRef], ttlSeconds: 3600 });
 
 async function handlePost(request: NextRequest) {
   try {
@@ -77,6 +78,16 @@ async function handlePost(request: NextRequest) {
     if (file.size <= 0 || file.size > MAX_BYTES) return NextResponse.json({ status: "error", message: "O CSV deve ter no máximo 10 MB" }, { status: 400 });
     const text = await file.text();
     const inspected = inspectCsv(text);
+    const source = form.get("timeSource");
+    const provided = form.get("lapTime");
+    if (provided !== null && (typeof provided !== "string" || !(Number(provided) >= 10 && Number(provided) <= 3600)
+      || !["iracing", "export", "session"].includes(String(source)))) {
+      return NextResponse.json({ status: "error", message: "Tempo de referência inválido" }, { status: 400 });
+    }
+    let lapTime: number | null;
+    try { lapTime = provided === null ? parseTelemetryCsv(text).recordedLapTime ?? null : Number(provided); }
+    catch { return NextResponse.json({ status: "error", message: "CSV de referência inválido" }, { status: 400 }); }
+    const timeSource = provided !== null ? source : lapTime === null ? null : "csv";
     const driverId = await currentDriverId();
     const path = `${driverId}/${carId}/${trackId}/reference.csv`;
     const { error: uploadError } = await supabaseAdmin.storage.from(BUCKET).upload(path, new Blob([text], { type: "text/csv" }), { upsert: true, contentType: "text/csv" });
@@ -84,10 +95,10 @@ async function handlePost(request: NextRequest) {
     const { error: metadataError } = await supabaseAdmin.from("telemetry_references").upsert({
       driver_id: driverId, car_id: carId, track_id: trackId, storage_path: path,
       original_filename: file.name.slice(0, 255), file_size: file.size, channels: inspected.channels,
-      sample_count: inspected.sampleCount, uploaded_at: new Date().toISOString(),
+      sample_count: inspected.sampleCount, lap_time: lapTime, time_source: timeSource, uploaded_at: new Date().toISOString(),
     }, { onConflict: "driver_id,car_id,track_id" });
     if (metadataError) throw metadataError;
-    return NextResponse.json({ status: "ok", reference: { filename: file.name, ...inspected, uploadedAt: new Date().toISOString(), csv: text } });
+    return NextResponse.json({ status: "ok", reference: { filename: file.name, lapTime, ...inspected, uploadedAt: new Date().toISOString(), csv: text } });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return NextResponse.json({ status: "error", message }, { status: message.includes("precisa") ? 400 : 500 });

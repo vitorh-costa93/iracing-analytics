@@ -115,6 +115,18 @@ static class ReferenceFinder
         var root = JsonNode.Parse(lapPayload)!.AsObject(); var m = root["metadata"]!.AsObject();
         var lapKey = root["key"]!.GetValue<string>();
         root["kind"] = "reference";
+        // A trimmed export can end before LapLastLapTime refreshes.
+        var lap = root["lap"]!.AsObject();
+        var stamp = Regex.Match(fileName, @" (\d{1,2})\.([0-5]\d)\.(\d{3})(?: |\.ibt$)");
+        if (lap["timeSource"] is null && stamp.Success)
+        {
+            var seconds = int.Parse(stamp.Groups[1].Value) * 60 + int.Parse(stamp.Groups[2].Value) + int.Parse(stamp.Groups[3].Value) / 1000d;
+            if (Math.Abs(seconds - lap["time"]!.GetValue<double>()) < 0.04)
+            {
+                lap["time"] = seconds;
+                lap["timeSource"] = "export";
+            }
+        }
         m["referenceUse"] = "Race";
         root["key"] = Ibt.Hash(Encoding.UTF8.GetBytes($"reference:{m["nativeCarId"]}:{m["nativeTrackId"]}:{lapKey}"));
         root["sourceFile"] = fileName.Length > 200 ? fileName[..200] : fileName;

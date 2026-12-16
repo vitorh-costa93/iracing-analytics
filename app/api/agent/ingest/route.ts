@@ -134,7 +134,10 @@ async function handlePost(request:NextRequest){
    if(existing && !String(existing.original_filename).startsWith(AGENT_REFERENCE_PREFIX))return reply(200,'kept_manual');
    const path=`${device.driver_id}/${car}/${track}/reference.csv`;
    row={driver_id:device.driver_id,car_id:car,track_id:track,storage_path:path,original_filename:ref.filename,file_size:Buffer.byteLength(ref.csv),channels:ref.channels,sample_count:ref.sampleCount};
+   // Preserve the receipt identity of already uploaded CSVs on the daily rescan.
    hash=agentHash(JSON.stringify(row)+agentHash(ref.gzip));bytes=ref.gzip.length;referenceCsv=ref.csv;
+   row.lap_time=ref.time;
+   row.time_source=ref.timeSource;
   }else{
    const t=parseAgentTelemetry(body,Number(device.customer_id));key=`lap_v2:${t.key}`;
    const [car,track]=await Promise.all([catalog('cars',t.nativeCarId,t.carName),catalog('tracks',t.nativeTrackId,t.trackName,t.trackConfig)]);
@@ -142,6 +145,11 @@ async function handlePost(request:NextRequest){
    row={id:lapId,driver_id:device.driver_id,car_id:car,track_id:track,lap_number:t.number,lap_time:t.time,clean:t.clean,fuel_level:t.fuelLevel,fuel_used:t.fuelUsed,created_at:t.startedAt,telemetry_path:`laps/${track}/${lapId}.csv.gz`,garage61_payload:{id:lapId,event,nativeSession,sessionType:t.sessionType,startTime:t.startedAt,trackLengthMeters:t.trackLength,incidents:t.incidents,pushToPass:t.overtake,source:'iracing_agent',lapTime:t.time,clean:t.clean,canViewTelemetry:true,season:{id:Number(t.season.id),name:t.season.name}}};
    session={driver_id:device.driver_id,car_id:car,track_id:track,garage61_event_id:event,garage61_session_id:nativeSession,session_type:t.sessionType,started_at:t.startedAt,ended_at:t.endedAt,season_id:t.season.id,season_name:t.season.name};
    hash=agentHash(JSON.stringify(row)+agentHash(t.gzip));bytes=t.gzip.length;gzip=t.gzip;
+   // Hash the original crossing duration so replaying an old lap stays idempotent.
+   if(t.officialTime !== null){
+    row.lap_time=t.officialTime;
+    Object.assign(row.garage61_payload as Record<string,unknown>,{lapTime:t.officialTime,crossingDuration:t.time,timeSource:"iracing"});
+   }
   }
   const {data:admission,error:admissionError}=await db.rpc('agent_reserve',{p_device:device.id,p_key:key,p_hash:hash,p_bytes:bytes});
   if(admissionError)throw new Error('admission');

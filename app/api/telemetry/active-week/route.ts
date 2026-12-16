@@ -274,6 +274,6 @@ async function handleGet() {
   }
 }
 
-export const GET = withDurableCache(handleGet, { version: "active-week-v3", tags: [CACHE_TAGS.results, CACHE_TAGS.laps], ttlSeconds: 120,
+export const GET = withDurableCache(handleGet, { version: "active-week-v4", tags: [CACHE_TAGS.results, CACHE_TAGS.laps], ttlSeconds: 120,
   validUntil: payload => { const end = (payload as { week?: { end?: string } }).week?.end; return end ? Date.parse(end) : null; },
 });

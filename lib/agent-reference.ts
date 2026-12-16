@@ -22,10 +22,15 @@ export function parseAgentReference(payload: unknown) {
  if(m.referenceUse!=='Race'||(m.sessionType!=='Race'&&m.sessionType!=='Practice')||/(?:^|[^a-z])(?:q|qual|quali|qualy|qualify|qualifying)(?:[^a-z]|$)/i.test(source))invalid();
  const { gzip, csv, trace } = parseLapCsv(lap.csvGzipBase64);
  const lines = csv.split('\n').filter((line) => line.trim());
+ const clock = trace.channels.indexOf('SessionTime');
+ if (clock >= 0) {
+  const span = Number(lines.at(-1)!.split(',')[clock]) - Number(lines[1].split(',')[clock]);
+  if (!Number.isFinite(span) || Math.abs(span - time) > 1) invalid();
+ }
  return {
   carName: name(m.carName), trackName: name(m.trackName), trackConfig: name(m.trackConfig, true),
   nativeCarId: nativeId(m.nativeCarId), nativeTrackId: nativeId(m.nativeTrackId),
-  time, gzip, csv, channels: trace.channels, sampleCount: lines.length - 1, sourceFile: source,
+  time, timeSource: lap.timeSource === 'iracing' || lap.timeSource === 'export' ? lap.timeSource : 'session', gzip, csv, channels: trace.channels, sampleCount: lines.length - 1, sourceFile: source,
   filename: `${AGENT_REFERENCE_PREFIX}${source}`.slice(0, 255),
  };
 }

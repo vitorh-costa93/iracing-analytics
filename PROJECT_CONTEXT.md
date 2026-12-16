@@ -1,5 +1,7 @@
 # Racing Analytics — contexto do projeto
 
+16/12/2026 — Telemetria usa telemetry_references.lap_time em segundos e time_source conforme migração 20261216160000. IBT prioriza LapLastLapTime atualizado após a linha e compatível com os cruzamentos. Para arquivos recortados, aceita o tempo da exportação a menos de 40 ms da duração observada ou a própria duração entre cruzamentos. CSV pode informar tempo de volta ou relógio de sessão. A Visão Geral, o Race Debrief e a Comparação de Carros usam os dois relógios disponíveis. compareLaps calibra os trechos por volta e estima pela velocidade só quando falta tempo. O agente preserva a duração entre cruzamentos na identidade de reenvios e mantém o tempo anterior em crossingDuration nas voltas pessoais corrigidas.
+
 16/12/2026 — O subtítulo do mapa semanal na Visão Geral mostra a volta selecionada, o tempo estimado da referência e o delta (piloto menos referência). Usa compareLaps sem novas consultas. O saldo de ganhos da seção Curva a Curva usa a convenção inversa.
 
 16/12/2026 — Race Debrief lista as 40 corridas mais recentes, incluindo abandonos com zero voltas. Abaixo de cinco voltas completas, exibe o resultado, o iRating, incidentes, melhor volta oficial se houver e o campo disponível. A seleção automática ainda prioriza corridas com telemetria.

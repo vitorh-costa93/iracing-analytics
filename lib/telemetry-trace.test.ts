@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasCompleteGps, parseTelemetryCsv, traceUsesOvertake } from "./telemetry-trace";
+import { referenceClock, hasCompleteGps, parseTelemetryCsv, traceUsesOvertake } from "./telemetry-trace";
 
 function csv(rows: number, options: { gpsFrom?: number; gpsTo?: number; p2pCountStep?: boolean } = {}) {
   const lines = ["LapDistPct,Speed,Throttle,Brake,Gear,Lat,Lon,P2P_Count"];
@@ -36,5 +36,18 @@ describe("traceUsesOvertake", () => {
   it("detecta P2P usado durante a volta pela contagem que sobe", () => {
     expect(traceUsesOvertake(parseTelemetryCsv(csv(200, { p2pCountStep: true })))).toBe(true);
     expect(traceUsesOvertake(parseTelemetryCsv(csv(200)))).toBe(false);
+  });
+});
+
+describe("relógio da referência", () => {
+  it("prioriza o tempo atualizado após o cruzamento e rejeita o da volta anterior", () => {
+    expect(referenceClock(88.85, 88.8532, 89.05, "")).toEqual({ seconds: 88.8532, source: "iracing" });
+    expect(referenceClock(88.85, 88.86, 88.86, "export 1.28.853.ibt")).toEqual({ seconds: 88.853, source: "export" });
+    expect(referenceClock(88.85, -1, -1, "export 1.20.000.ibt")).toEqual({ seconds: 88.85, source: "session" });
+  });
+  it("usa o relógio do CSV da volta selecionada e ignora LapLastLapTime dentro dela", () => {
+    const text = "LapDistPct,Speed,SessionTime,LapLastLapTime\n" + Array.from({ length: 101 }, (_, i) => [i / 100, 45, 500 + i * 0.9, 80].join(",")).join("\n");
+    expect(parseTelemetryCsv(text).recordedLapTime).toBe(90);
+    expect(parseTelemetryCsv(text.replace("SessionTime", "Other")).recordedLapTime).toBeNull();
   });
 });

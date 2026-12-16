@@ -42,10 +42,21 @@ const refShapes: CornerShape[] = [
 ];
 
 describe("compareLaps", () => {
+  it("calibra gráfico, trechos e saldo pelos dois tempos registrados", () => {
+    const trace = makeTrace(refShapes);
+    const result = compareLaps(trace, trace, 90.167, corners, 88.853)!;
+    expect(result.referenceEstimated).toBe(false);
+    expect(result.lapGap).toBeCloseTo(1.314, 8);
+    expect(lostAt(result.grid, 100)).toBeCloseTo(result.lapGap, 8);
+    const totals = sectionTotals(result);
+    expect(totals.lost - totals.gained + totals.straightsLost).toBeCloseTo(1.314, 8);
+    expect(compareLaps(trace, trace, 90, corners, NaN)?.referenceEstimated).toBe(true);
+  });
+
   it("volta igual à referência: nenhum trecho perde tempo", () => {
     const trace = makeTrace(refShapes);
     const result = compareLaps(trace, makeTrace(refShapes), 90, corners)!;
-    expect(result.estimatedGap).toBeCloseTo(0, 6);
+    expect(result.lapGap).toBeCloseTo(0, 6);
     expect(result.sections).toHaveLength(2);
     for (const section of result.sections) expect(Math.abs(section.lostSeconds)).toBeLessThan(1e-9);
   });
@@ -57,8 +68,8 @@ describe("compareLaps", () => {
     expect(first.lostSeconds).toBeGreaterThan(0.05);
     expect(Math.abs(sequence.lostSeconds)).toBeLessThan(0.01);
     const sum = result.sections.reduce((total, section) => total + section.lostSeconds, 0) + result.straightsLostSeconds;
-    expect(sum).toBeCloseTo(result.estimatedGap, 9);
-    expect(lostAt(result.grid, 100)).toBeCloseTo(result.estimatedGap, 6);
+    expect(sum).toBeCloseTo(result.lapGap, 9);
+    expect(lostAt(result.grid, 100)).toBeCloseTo(result.lapGap, 6);
     expect(lostInSectionAt(first.lostSeries, first.windowEnd + 5)).toBeCloseTo(first.lostSeconds, 9);
   });
 
@@ -96,7 +107,7 @@ describe("compareLaps", () => {
     expect(totals.lossCount + totals.gainCount).toBe(result.sections.length);
     expect(totals.lost).toBeGreaterThan(0);
     expect(totals.straightsLost).toBe(result.straightsLostSeconds);
-    expect(totals.lost - totals.gained + totals.straightsLost).toBeCloseTo(result.estimatedGap, 9);
+    expect(totals.lost - totals.gained + totals.straightsLost).toBeCloseTo(result.lapGap, 9);
   });
 
   it("devolve null quando as voltas não se alinham", () => {

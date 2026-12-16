@@ -6,6 +6,15 @@ function fixture() {
  return { metadata: { customerId: 999, carName: 'Car', trackName: 'Track', trackConfig: 'GP', nativeCarId: 5, nativeTrackId: 7,sessionType:'Race',referenceUse:'Race' }, lap: { number: 3, time: 100, clean: true, overtake: false, csvGzipBase64: gzipSync(csv).toString('base64') }, sourceFile: 'coach.ibt' };
 }
 describe('agent reference boundary', () => {
+ it('keeps the original clock and accepts legacy crossing durations', () => {
+  const f = fixture();
+  expect(parseAgentReference(f).timeSource).toBe("session");
+  expect(parseAgentReference({ ...f, lap: { ...f.lap, timeSource: "iracing" } }).timeSource).toBe("iracing");
+ });
+ it('rejects a clock inconsistent with the selected trace', () => {
+  const f = fixture(); f.lap.time = 150;
+  expect(() => parseAgentReference(f)).toThrow();
+ });
  it('rejects qualifying even when declared for Race',()=>{const f=fixture();f.metadata.sessionType='Qualify';expect(()=>parseAgentReference(f)).toThrow();});
  it('rejects a qualifying filename',()=>{const f=fixture();f.sourceFile='imola quali.ibt';expect(()=>parseAgentReference(f)).toThrow();});
  it('accepts a Test Drive declared for Race',()=>{const f=fixture();f.metadata.sessionType='Practice';expect(parseAgentReference(f).time).toBe(100);});

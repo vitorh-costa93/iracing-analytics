@@ -11,7 +11,7 @@ static class Program
     [STAThread] static void Main(string[] args)
     {
         // Dev one-shot tools (UI dumps, export tests, result backfill) must run while the tray instance holds the main mutex.
-        var devTool = args.Any(a => a is "--dump-ui" or "--export-test") || args.Contains("--backfill-results") && args.Contains("--dry-run");
+        var devTool = args.Any(a => a is "--dump-ui" or "--export-test" or "--self-test") || args.Contains("--backfill-results") && args.Contains("--dry-run");
         using var singleton = new Mutex(true, devTool ? "Local\\RacingAnalyticsAgent.DevTool" : "Local\\RacingAnalyticsAgent", out var owner); if (!owner) return;
         try
         {
@@ -299,6 +299,20 @@ static class SelfTest
             if(!ReferenceFinder.IsRaceReference("Practice","x.ibt P1Doks_PorscheGTP_LeMans_R_26S4W7")||ReferenceFinder.IsRaceReference("Practice","x.ibt P1Doks_PorscheGTP_LeMans_Q_26S4W7"))throw new Exception("reference setup-name policy");
             if(!ReferenceFinder.IsRaceReference("Practice","x.ibt P1Doks_MercedesGT3_Suzuka_GTS_Rv2_26S4W12")||ReferenceFinder.IsRaceReference("Practice","race.ibt P1Doks_MercedesGT3_Suzuka_GTS_Qv2_26S4W12")||ReferenceFinder.IsRaceReference("Practice","driver2.ibt"))throw new Exception("reference versioned setup policy");
             checks.Add("Reference policy: Race or declared race setup Test Drive, never qualifying: OK");
+            var clockTest = Array.IndexOf(args, "--reference-clock");
+            if (clockTest >= 0)
+            {
+                using var input = File.OpenRead(args[clockTest + 1]);
+                var expected = double.Parse(args[clockTest + 2], System.Globalization.CultureInfo.InvariantCulture);
+                var match = Ibt.Read(input, reference: true).Any(bytes => {
+                    using var doc = JsonDocument.Parse(bytes);
+                    var lap = doc.RootElement.GetProperty("lap");
+                    return lap.TryGetProperty("timeSource", out var source) && source.GetString() == "iracing"
+                        && Math.Abs(lap.GetProperty("time").GetDouble() - expected) < 0.0005;
+                });
+                if (!match) throw new Exception("Reference clock mismatch");
+                checks.Add("Reference clock from completed lap: OK");
+            }
             File.WriteAllLines(output, checks.Append("PASS"));
         }
         catch (Exception e) { File.WriteAllLines(output, checks.Append("FAIL: " + e.GetType().Name + " " + e.Message)); Environment.ExitCode = 1; }

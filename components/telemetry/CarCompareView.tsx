@@ -203,10 +203,10 @@ export default function CarCompareView() {
   }, [carA, carB]);
 
   const comparison = useMemo(() => {
-    if (!traces || !carA || !data?.track) return null;
+    if (!traces || !carA || !carB || !data?.track || traces.key !== `${carA.fastestLap.id}|${carB.fastestLap.id}`) return null;
     const corners = detectLapCorners(traces.own.points, data.track.name, data.track.variant ?? "");
-    return compareLaps(traces.own, traces.rival, carA.fastestLap.lapSeconds, corners);
-  }, [traces, carA, data]);
+    return compareLaps(traces.own, traces.rival, carA.fastestLap.lapSeconds, corners, carB.fastestLap.lapSeconds);
+  }, [traces, carA, carB, data]);
 
   const sections = useMemo(() => comparison?.sections ?? [], [comparison]);
   const biggestLossId = useMemo(() => {
@@ -248,7 +248,7 @@ export default function CarCompareView() {
       if (section.lostSeconds < maxGain.lostSeconds) maxGain = section;
       if (section.lostSeconds > maxLoss.lostSeconds) maxLoss = section;
     }
-    return { finalGap: -comparison.estimatedGap, maxGain, maxLoss };
+    return { finalGap: -comparison.lapGap, maxGain, maxLoss };
   })() : null;
   const colorByCar = new Map(cars.map((car) => [car.carId, car.color]));
   const hasSectorMap = !!data?.trackOutline && data.trackOutline.length >= 20 && !!data.mapSegments?.length;

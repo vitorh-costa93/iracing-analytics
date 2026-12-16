@@ -28,6 +28,8 @@ export function parseAgentTelemetry(payload: unknown, customerId: number) {
  if (m.customerId!==customerId) invalid();
  const sub=integer(m.subsessionId,1,Number.MAX_SAFE_INTEGER), session=integer(m.sessionNumber,0,100);
  const number=integer(lap.number,1,10000), time=finite(lap.time,10,3600);
+ const officialTime=lap.officialTime == null ? null : finite(lap.officialTime,10,3600);
+ if(officialTime !== null && Math.abs(officialTime-time)>=0.04) invalid();
  const kind=m.sessionType; if(kind!=='Race'&&kind!=='Practice'&&kind!=='Qualify') invalid();
  const startedAt=instant(m.startedAt), endedAt=instant(m.endedAt);
  const duration=(Date.parse(endedAt)-Date.parse(startedAt))/1000; if(Math.abs(duration-time)>1) invalid();
@@ -43,6 +45,6 @@ export function parseAgentTelemetry(payload: unknown, customerId: number) {
  const {gzip,csv}=parseLapCsv(lap.csvGzipBase64);
  const season=getTelemetrySeason(new Date(startedAt)); if(!season) invalid();
  if(lap.overtake!==undefined&&typeof lap.overtake!=='boolean')invalid();
- return {sub,session,number,time,kind,startedAt,endedAt,incidents,clean:lap.clean,overtake:lap.overtake===true,fuelLevel,fuelUsed,trackLength,carName,trackName,trackConfig,nativeCarId,nativeTrackId,season,gzip,
+ return {sub,session,number,time,officialTime,kind,startedAt,endedAt,incidents,clean:lap.clean,overtake:lap.overtake===true,fuelLevel,fuelUsed,trackLength,carName,trackName,trackConfig,nativeCarId,nativeTrackId,season,gzip,
    key:agentHash(`${sub}:${customerId}:${session}:${number}`), sessionType:kind==='Race'?3:kind==='Qualify'?2:1};
 }

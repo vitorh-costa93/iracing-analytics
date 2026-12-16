@@ -33,7 +33,7 @@ type Debrief = {
     grid: number | null; finish: number | null; incidents: number | null; laps: number | null;
     iratingDelta: number | null; iratingBefore: number | null; iratingAfter: number | null;
   };
-  pace: { bestLap: number | null; cleanAverage: number | null; cleanLaps: number; reference: { kind: "reference" | "winner"; gap: number } | null };
+  pace: { bestLap: number | null; cleanAverage: number | null; cleanLaps: number; reference: { kind: "reference" | "winner"; estimated?: boolean; gap: number } | null };
   micro: { perLap: number; laps: number; reference: number | null } | null;
   sample: { telemetryLaps: number; lapsWithoutTelemetry: number; robust: boolean };
   strengths: string[]; improvements: string[]; right: string[]; wrong: string[];
@@ -211,7 +211,7 @@ export default function RaceDebriefView({ onOpenReference }: { onOpenReference?:
                 <div className="ngr-pace-item">
                   <div className="ngr-pace-head"><span>{pace.reference.kind === "reference" ? "Sua volta de referência" : "Vencedor da classe"}</span><span>{signed(pace.reference.gap, 3)}</span></div>
                   <div className="ngr-track ngr-track-lg"><div className="ngr-fill" data-tone="reference" style={{ width: `${barWidth(pace.reference.gap, bestLap)}%` }} /></div>
-                  <div className="ngr-note">{pace.reference.kind === "reference" ? "Tempo estimado da volta que você enviou como referência para este carro e pista" : "Melhor volta de quem venceu a sua classe"}</div>
+                  <div className="ngr-note">{pace.reference.kind === "reference" ? (pace.reference.estimated ? "Tempo estimado pela telemetria da referência" : "Tempo registrado da volta de referência") : "Melhor volta de quem venceu a sua classe"}</div>
                 </div>
               )}
             </div>

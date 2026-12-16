@@ -52,9 +52,9 @@ type ActiveWeekData = {
   combinations: Combination[];
 };
 
-type Reference = { filename: string; uploadedAt: string; csv: string };
+type Reference = { filename: string; uploadedAt: string; lapTime: number | null; csv: string };
 
-const GAP_CACHE_KEY = "ngt-context-gap:v1";
+const GAP_CACHE_KEY = "ngt-context-gap:v2";
 type GapCache = Record<string, { gap: number; reference: string }>;
 
 function readGapCache(): GapCache {
@@ -254,17 +254,17 @@ export default function ActiveWeekTelemetry({
   const corners = useMemo(() => (trace && selected ? detectCorners(trace.points, selected.track.name, selected.track.variant ?? "") : []), [trace, selected]);
   const comparison = useMemo(() => {
     if (!trace || !referenceTrace || !selected?.bestLap) return null;
-    return compareLaps(trace, referenceTrace, selected.bestLap.lapTime, corners);
-  }, [trace, referenceTrace, selected, corners]);
+    return compareLaps(trace, referenceTrace, selected.bestLap.lapTime, corners, reference?.lapTime);
+  }, [trace, referenceTrace, selected, corners, reference]);
   const gpsOk = useMemo(() => (trace ? hasCompleteGps(trace) : false), [trace]);
   const ownMicro = useMemo(() => (traceCsv && selected?.bestLap ? microOf(traceCsv, selected.bestLap.lapTime) : null), [traceCsv, selected]);
-  const referenceMicro = useMemo(() => (reference && comparison ? microOf(reference.csv, comparison.estimatedReferenceTime) : null), [reference, comparison]);
+  const referenceMicro = useMemo(() => (reference && comparison ? microOf(reference.csv, comparison.referenceTime) : null), [reference, comparison]);
   const microSummary = useMemo(() => (ownMicro && referenceMicro && comparison ? microLapSummary(ownMicro, referenceMicro, comparison.sections) : null), [ownMicro, referenceMicro, comparison]);
 
   // Guarda só o número (gap) por volta representativa + referência, para os outros cartões.
   useEffect(() => {
     if (!comparison || !selected?.bestLap || !reference) return;
-    const entry = { gap: comparison.estimatedGap, reference: `${reference.filename}|${reference.uploadedAt}` };
+    const entry = { gap: comparison.lapGap, reference: `${reference.filename}|${reference.uploadedAt}` };
     setGapCache((previous) => {
       const next = { ...previous, [selected.bestLap!.id]: entry };
       writeGapCache(next);
@@ -302,15 +302,19 @@ export default function ActiveWeekTelemetry({
     setReferenceMessageError(false);
     try {
       let uploadFile = file;
+      const form = new FormData();
       if (file.name.toLowerCase().endsWith(".ibt")) {
         setReferenceMessage("Lendo o IBT aqui no navegador e procurando a volta completa mais rápida…");
-        const converted = ibtToBestLapCsv(await file.arrayBuffer());
+        const converted = ibtToBestLapCsv(await file.arrayBuffer(), file.name);
+        if (converted.clock) {
+          form.set("lapTime", String(converted.clock.seconds));
+          form.set("timeSource", converted.clock.source);
+        }
         uploadFile = new File([converted.csv], `${file.name.replace(/\.ibt$/i, "")}-best-lap.csv`, { type: "text/csv" });
         setReferenceMessage(`Volta de ${formatLapTime(converted.duration)} extraída. Enviando a referência…`);
       }
       const parsedUpload = parseTelemetryCsv(await uploadFile.text());
       if (isSf23(selected.car.name) && traceUsesOvertake(parsedUpload)) throw new Error("A referência usa P2P/Overtake. Escolha uma volta sem esse recurso.");
-      const form = new FormData();
       form.set("file", uploadFile);
       form.set("carId", String(selected.car.id));
       form.set("trackId", String(selected.track.id));
@@ -421,7 +425,7 @@ export default function ActiveWeekTelemetry({
         <div className="ngt-contexts" role="group" aria-label="Contextos da semana">
           {cards.map((item) => {
             const cached = item.bestLap ? gapCache[item.bestLap.id] : undefined;
-            const live = item.key === selectedKey && comparison ? comparison.estimatedGap : null;
+            const live = item.key === selectedKey && comparison ? comparison.lapGap : null;
             const gap = live ?? cached?.gap ?? null;
             const noReference = item.key === selectedKey && !referenceLoading && !referenceTrace;
             return (
@@ -486,8 +490,8 @@ export default function ActiveWeekTelemetry({
               : comparison && selected.bestLap ? (
                 <span className="ngo-lap-times">
                   <span>Você <strong>{formatLapTime(selected.bestLap.lapTime)}</strong></span>
-                  <span title="Tempo estimado pela telemetria da referência">Ref. <strong>{formatLapTime(comparison.estimatedReferenceTime)}</strong></span>
-                  <span title="Sua volta menos a referência" data-tone={comparison.estimatedGap > 0 ? "loss" : "gain"}>Δ <strong>{formatSignedSeconds(comparison.estimatedGap)}</strong></span>
+                  <span title={comparison.referenceEstimated ? "Tempo estimado pela telemetria" : "Tempo registrado da referência"}>Ref.{comparison.referenceEstimated ? " ≈" : ""} <strong>{formatLapTime(comparison.referenceTime)}</strong></span>
+                  <span title="Sua volta menos a referência" data-tone={comparison.lapGap > 0 ? "loss" : "gain"}>Δ <strong>{formatSignedSeconds(comparison.lapGap)}</strong></span>
                   <span className="ngo-lap-hint">Clique em uma curva para ver o detalhe.</span>
                 </span>
               ) : "Clique em uma curva no mapa ou na lista abaixo para ver o detalhe."}>

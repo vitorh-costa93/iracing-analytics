@@ -62,6 +62,29 @@ static class Ibt
         var initialTime = V("SessionTime"); if (!double.IsFinite(initialTime)) throw new InvalidDataException("ibt_time");
         origin = origin.AddSeconds(-initialTime);
         var csv = new StringBuilder(); int lap = -1, session = -1, samples = 0; double first = 0, firstDist = 1, lastDist = 0, fuelStart = double.NaN, fuelEnd = double.NaN, incStart = double.NaN, incEnd = double.NaN, sampled = double.NegativeInfinity; bool pit = false, invalid = false, overtake = false;
+        // LapLastLapTime updates after crossing. Only accept a new value for the
+        // next lap in this session, consistent with the two observed crossings.
+        double previousLast = double.NaN;
+        double? CompletedLapClock(double duration)
+        {
+            if (!fields.ContainsKey("LapLastLapTime")) return null;
+            var saved = stream.Position;
+            var boundary = row;
+            try
+            {
+                for (var i = 0; i < 180; i++)
+                {
+                    if (V("Lap") != lap + 1 || V("SessionNum") != session) break;
+                    var last = V("LapLastLapTime");
+                    if (last != previousLast && last is >= 10 and <= 3600 && Math.Abs(last - duration) < 0.04) return last;
+                    if (stream.Position + size > start + (long)records * size) break;
+                    if (i == 0) row = new byte[size];
+                    stream.ReadExactly(row);
+                }
+                return null;
+            }
+            finally { row = boundary; stream.Position = saved; }
+        }
         (string sessionType, int sessionNum, double lapTime, bool clean, byte[] payload)? Finish(double boundaryTime, bool crossed)
         {
             if (!crossed || samples < 30 || firstDist > .03 || lastDist < .97 || boundaryTime - first < 10 || invalid) return null;
@@ -91,8 +114,16 @@ static class Ibt
             int? incidents = double.IsFinite(incStart) && incEnd >= incStart ? (int)(incEnd - incStart) : null;
             double? Finite(double x) => double.IsFinite(x) ? x : null;
             var isClean = !pit && fields.ContainsKey("OnPitRoad") && incidents == 0;
-            var lapTime = boundaryTime - first;
+            var official = CompletedLapClock(boundaryTime - first);
+            var lapTime = reference && official.HasValue ? official.Value : boundaryTime - first;
             var payload = JsonSerializer.SerializeToUtf8Bytes(new { version = 1, kind = "telemetry", key = Hash(Encoding.UTF8.GetBytes($"{sub}:{customer}:{session}:{lap}")), metadata, lap = new { number = lap, time = lapTime, clean = isClean, overtake, incidents, fuelLevel = Finite(fuelEnd), fuelUsed = fuelStart >= fuelEnd ? Finite(fuelStart - fuelEnd) : null, csvGzipBase64 = Convert.ToBase64String(compressed) } });
+            if (official.HasValue)
+            {
+                var root = System.Text.Json.Nodes.JsonNode.Parse(payload)!;
+                root["lap"]!["timeSource"] = "iracing";
+                if (!reference) root["lap"]!["officialTime"] = official.Value;
+                payload = JsonSerializer.SerializeToUtf8Bytes(root);
+            }
             return (sessionType, session, lapTime, isClean, payload);
         }
         var collected = new List<(string sessionType, int sessionNum, double lapTime, bool clean, byte[] payload)>();
@@ -110,6 +141,7 @@ static class Ibt
                 lap = nextLap; session = nextSession; first = time; firstDist = dist; samples = 0; sampled = double.NegativeInfinity; pit = invalid = overtake = false; fuelStart = V("FuelLevel"); incStart = V("PlayerCarMyIncidentCount");
                 csv.Clear().Append("LapDistPct,").AppendJoin(',', Channels).Append('\n');
             }
+            previousLast = V("LapLastLapTime");
             lastDist = dist; pit |= V("OnPitRoad") == 1; overtake |= V("PushToPass") == 1 || V("P2P_Status") > 0; invalid |= V("LapCurrentLapTime") < 0; fuelEnd = V("FuelLevel"); incEnd = V("PlayerCarMyIncidentCount");
             if (time - sampled < .05 - 1e-8) continue;
             sampled = time; samples++;

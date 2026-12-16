@@ -5,7 +5,7 @@ import { interpolate, type ChannelKey, type Trace, type TracePoint } from "./tel
  * Comparação da volta representativa contra a referência (redesign etapa 3, 25/09/2026).
  *
  * Mesma base de tempo do compareTraces antigo de components/ActiveWeekTelemetry.tsx: grade de 0,25%
- * da volta, tempo = integral de 1/velocidade normalizada pelo tempo real da sua volta. A diferença é
+ * da volta, integral de 1/velocidade normalizada pelo tempo de cada volta. A diferença é
  * o recorte: em vez das 6 piores janelas fixas de 5%, TODOS os trechos de curva (lib/corner-sequences:
  * curvas coladas = uma sequência) com o tempo ganho/perdido de cada um e de cada curva dentro dela.
  *
@@ -58,9 +58,10 @@ export type SectionResult = {
 };
 
 export type LapComparison = {
-  estimatedReferenceTime: number;
-  /** tempo da sua volta - tempo estimado da referência (positivo = você mais lento) */
-  estimatedGap: number;
+  referenceTime: number;
+  referenceEstimated: boolean;
+  /** tempo da sua volta - tempo da referência (positivo = você mais lento) */
+  lapGap: number;
   trackLengthMeters: number | null;
   grid: GridSample[];
   sections: SectionResult[];
@@ -242,7 +243,7 @@ export function sectionMetrics(own: Trace, reference: Trace, section: LapSection
   };
 }
 
-export function compareLaps(own: Trace, reference: Trace, ownLapTime: number, corners: LapCorner[]): LapComparison | null {
+export function compareLaps(own: Trace, reference: Trace, ownLapTime: number, corners: LapCorner[], recordedTime?: number | null): LapComparison | null {
   const rows: { distance: number; ownSpeed: number; refSpeed: number }[] = [];
   if (own.points.length < 2 || reference.points.length < 2) return null;
   for (let index = 0; index <= 100 / GRID_STEP; index += 1) {
@@ -255,8 +256,13 @@ export function compareLaps(own: Trace, reference: Trace, ownLapTime: number, co
   const ownIntegral = rows.reduce((sum, row) => sum + 1 / row.ownSpeed, 0);
   const refIntegral = rows.reduce((sum, row) => sum + 1 / row.refSpeed, 0);
   const scale = ownLapTime / ownIntegral;
-  const estimatedReferenceTime = refIntegral * scale;
-  const stepLost = (row: { ownSpeed: number; refSpeed: number }) => (1 / row.ownSpeed - 1 / row.refSpeed) * scale;
+  // Calibre cada curva de velocidade com seu próprio relógio, para o gráfico
+  // e a soma dos trechos fecharem no mesmo delta das duas voltas.
+  const clock = recordedTime ?? reference.recordedLapTime;
+  const measured = clock != null && clock >= 10 && clock <= 3600 ? clock : null;
+  const referenceTime = measured ?? refIntegral * scale;
+  const refScale = referenceTime / refIntegral;
+  const stepLost = (row: { ownSpeed: number; refSpeed: number }) => scale / row.ownSpeed - refScale / row.refSpeed;
 
   let running = 0;
   const grid: GridSample[] = rows.map((row) => {
@@ -291,9 +297,9 @@ export function compareLaps(own: Trace, reference: Trace, ownLapTime: number, co
     };
   });
 
-  const estimatedGap = ownLapTime - estimatedReferenceTime;
-  const straightsLostSeconds = estimatedGap - sections.reduce((sum, section) => sum + section.lostSeconds, 0);
-  return { estimatedReferenceTime, estimatedGap, trackLengthMeters, grid, sections, straightsLostSeconds };
+  const lapGap = ownLapTime - referenceTime;
+  const straightsLostSeconds = lapGap - sections.reduce((sum, section) => sum + section.lostSeconds, 0);
+  return { referenceTime, referenceEstimated: measured === null, lapGap, trackLengthMeters, grid, sections, straightsLostSeconds };
 }
 
 /** Trecho conta como perda a partir de 5 milésimos (mesmo corte da lista "Curva a curva"). */
@@ -302,15 +308,15 @@ export const SECTION_LOSS_THRESHOLD = 0.005;
 /**
  * Totais do resumo "Curva a curva" (auditoria B, 26/09/2026): perdido nos trechos, ganho nos trechos
  * e o resto nas retas e transições (`straightsLostSeconds`), que antes era calculado e não aparecia.
- * Por construção `lost - gained + straightsLost = estimatedGap`, então a soma fecha na tela.
+ * Por construção `lost - gained + straightsLost = lapGap`, então a soma fecha na tela.
  * Valores positivos = tempo perdido; `gained` é positivo quando você ganha.
  */
-export function sectionTotals(comparison: Pick<LapComparison, "sections" | "estimatedGap" | "straightsLostSeconds">) {
+export function sectionTotals(comparison: Pick<LapComparison, "sections" | "lapGap" | "straightsLostSeconds">) {
   const losses = comparison.sections.filter((section) => section.lostSeconds > SECTION_LOSS_THRESHOLD);
   const gains = comparison.sections.filter((section) => section.lostSeconds <= SECTION_LOSS_THRESHOLD);
   const lost = losses.reduce((sum, section) => sum + section.lostSeconds, 0);
   const gained = gains.reduce((sum, section) => sum - section.lostSeconds, 0);
-  return { lost, lossCount: losses.length, gained, gainCount: gains.length, straightsLost: comparison.straightsLostSeconds, gap: comparison.estimatedGap };
+  return { lost, lossCount: losses.length, gained, gainCount: gains.length, straightsLost: comparison.straightsLostSeconds, gap: comparison.lapGap };
 }
 
 /** Tempo perdido acumulado na volta até uma distância (interpolado na grade). */

@@ -1,5 +1,8 @@
 # Continuidade — iracing-analytics
 
+## Relógios da telemetria — 16/12/2026
+- Migração 20261216160000 aplicada. Agente, upload, análise de voltas e comparativos priorizam cronômetros registrados. Conferidos 15 pontos por referência e reexecução sem alterações. 32 de 33 recuperadas, pendente o IBT original da SF23 em Monza. Autoteste do agente com IBTs e 591 testes web aprovados, um ignorado.
+
 ## Tempos no mapa da semana — 16/12/2026
 - ActiveWeekTelemetry.tsx e night-grid-overview.css reutilizam o subtítulo para tempos e delta. Mantida a altura de 301 px em Watkins Glen no desktop. Sem mudanças de API. Validar a faixa de 320 a 1920 px ao alterar o cabeçalho.
 

@@ -4,7 +4,7 @@
 
 export type ChannelKey = "speed" | "throttle" | "brake" | "steering" | "rpm" | "gear" | "clutch" | "latAccel" | "longAccel" | "yaw" | "yawRate" | "abs" | "drs" | "pushToPass" | "p2pStatus" | "p2pCount" | "lat" | "lon";
 export type TracePoint = { distance: number } & Record<ChannelKey, number | null>;
-export type Trace = { points: TracePoint[]; channels: string[]; trackLengthMeters: number | null };
+export type Trace = { recordedLapTime?: number | null; points: TracePoint[]; channels: string[]; trackLengthMeters: number | null };
 
 type IbtVariable = { type: number; offset: number };
 
@@ -86,6 +86,9 @@ export function parseTelemetryCsv(csv: string, options: { maxPoints?: number } =
   // from different laps into one meaningless Frankenstein trace (e.g. a P2P burst near the end of
   // lap 2 could sort right next to the start of lap 1, and the "track shape" stops being any real
   // lap's actual path).
+  const clockIndex = find("sessiontime");
+  const timeIndex = find("laptime", "laptimeseconds");
+  const clocks = new WeakMap<TracePoint, { session: number; lap: number }>();
   const chronological = raw.map((cells) => {
     const point = { distance: Number(cells[distanceIndex]) } as TracePoint;
     for (const key of Object.keys(indexes) as ChannelKey[]) {
@@ -93,6 +96,9 @@ export function parseTelemetryCsv(csv: string, options: { maxPoints?: number } =
       const parsed = index >= 0 ? Number(cells[index]) : Number.NaN;
       point[key] = Number.isFinite(parsed) ? parsed : null;
     }
+    if (clockIndex >= 0 || timeIndex >= 0) clocks.set(point, {
+      session: Number(cells[clockIndex]?.trim() || NaN), lap: Number(cells[timeIndex]?.trim() || NaN),
+    });
     return point;
   }).filter((point) => Number.isFinite(point.distance));
   if (!chronological.length) throw new Error("A telemetria não contém amostras válidas");
@@ -132,6 +138,20 @@ export function parseTelemetryCsv(csv: string, options: { maxPoints?: number } =
   // span (e.g. a file that's already a single, slightly-trimmed lap) -- same result as before this
   // fix for the common single-lap case, just routed through the same lap-detection path.
   const points = bestLap ?? [...chronological].sort((a, b) => a.distance - b.distance);
+  // Never use LapLastLapTime from inside the lap: it belongs to the previous lap.
+  let recordedLapTime: number | null = null;
+  if (bestLap && (timeIndex >= 0 || clockIndex >= 0)) {
+    const start = clocks.get(bestLap[0])!;
+    const end = clocks.get(bestLap[bestLap.length - 1])!;
+    const span = end.session - start.session;
+    if (start.lap >= 10 && start.lap <= 3600 && bestLap.every(p => clocks.get(p)?.lap === start.lap)) {
+      recordedLapTime = start.lap;
+    } else if (bestLap[0].distance <= 0.1 && bestLap[bestLap.length - 1].distance >= 99.9 && span >= 10 && span <= 3600) {
+      const next = chronological[chronological.indexOf(bestLap[bestLap.length - 1]) + 1];
+      const crossing = next && next.distance < 0.1 ? clocks.get(next)?.session : undefined;
+      recordedLapTime = crossing && crossing > end.session && crossing - end.session < 0.5 ? crossing - start.session : span;
+    }
+  }
   const stride = Number.isFinite(maxPoints) ? Math.max(1, Math.ceil(points.length / maxPoints)) : 1;
   let trackLengthMeters = 0;
   for (let index = 1; index < points.length; index += 1) {
@@ -143,6 +163,7 @@ export function parseTelemetryCsv(csv: string, options: { maxPoints?: number } =
     trackLengthMeters += 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
   }
   return {
+    recordedLapTime,
     points: points.filter((_, index) => index % stride === 0),
     channels: headers,
     trackLengthMeters: trackLengthMeters > 1000 && trackLengthMeters < 30000 ? trackLengthMeters : null,
@@ -171,7 +192,19 @@ function readIbtValue(view: DataView, offset: number, type: number) {
   return Number.NaN;
 }
 
-export function ibtToBestLapCsv(buffer: ArrayBuffer) {
+// A truncated export sometimes ends before iRacing updates LapLastLapTime.
+export function referenceClock(seconds: number, last: number, previous: number, filename: string) {
+  if (!Number.isFinite(seconds) || seconds < 10 || seconds > 3600) return null;
+  if (last !== previous && Math.abs(last - seconds) < 0.04) return { seconds: last, source: "iracing" };
+  const stamp = filename.match(/ (\d{1,2})\.([0-5]\d)\.(\d{3})(?: |\.ibt$)/i);
+  if (stamp) {
+    const value = Number(stamp[1]) * 60 + Number(stamp[2]) + Number(stamp[3]) / 1000;
+    if (Math.abs(value - seconds) < 0.04) return { seconds: value, source: "export" };
+  }
+  return { seconds, source: "session" };
+}
+
+export function ibtToBestLapCsv(buffer: ArrayBuffer, filename = "") {
   const view = new DataView(buffer);
   if (buffer.byteLength < 1024) throw new Error("Arquivo IBT vazio ou inválido");
   const version = view.getInt32(0, true);
@@ -208,7 +241,8 @@ export function ibtToBestLapCsv(buffer: ArrayBuffer) {
   let currentLap = Number.NaN;
   let points: LapPoint[] = [];
   let touchedPit = false;
-  let best: { duration: number; points: LapPoint[] } | null = null;
+  type Candidate = { duration: number; points: LapPoint[]; clock: ReturnType<typeof referenceClock> };
+  let best: Candidate | null = null;
   // PushToPass/P2P_Status are per-instant flags (checking "was it ever 1 during this lap" is
   // correct as-is), but P2P_Count reads as a SESSION-CUMULATIVE total, not a per-lap value — a
   // driver who engaged P2P even once anywhere in the recording would otherwise have every lap
@@ -218,25 +252,34 @@ export function ibtToBestLapCsv(buffer: ArrayBuffer) {
   // independent of how many times it was used earlier in the session.
   const instantIndexes = ["PushToPass", "P2P_Status"].map((name) => exported.indexOf(name)).filter((index) => index >= 0);
   const countIndex = exported.indexOf("P2P_Count");
-  const finishLap = () => {
+  const finishLap = (boundary: number) => {
     if (points.length < 100 || touchedPit) return;
     const ordered = [...points].sort((a, b) => a.distance - b.distance);
     const minDistance = ordered[0].distance;
     const maxDistance = ordered[ordered.length - 1].distance;
-    const duration = points[points.length - 1].time - points[0].time;
-    if (minDistance > 0.03 || maxDistance < 0.97 || duration <= 10) return;
+    let clock = null;
+    if (boundary < recordCount && value(boundary, "Lap") === currentLap + 1 &&
+        (!variables.has("SessionNum") || value(boundary, "SessionNum") === value(boundary - 1, "SessionNum"))) {
+      let end = boundary;
+      while (end + 1 < Math.min(recordCount, boundary + 180) && value(end + 1, "Lap") === currentLap + 1) end++;
+      clock = referenceClock(value(boundary, "SessionTime") - points[0].time,
+        value(end, "LapLastLapTime"), value(boundary - 1, "LapLastLapTime"), filename);
+    }
+    const duration = clock?.seconds ?? points[points.length - 1].time - points[0].time;
+    if (minDistance > 0.03 || maxDistance < 0.97 || !Number.isFinite(duration) || duration <= 10) return;
     const usedInstant = instantIndexes.some((index) => points.some((point) => Number(point.values[index] ?? 0) > 0));
     const usedCount = countIndex >= 0 && Number(ordered[ordered.length - 1].values[countIndex] ?? 0) > Number(ordered[0].values[countIndex] ?? 0);
     if (usedInstant || usedCount) return;
-    if (!best || duration < best.duration) best = { duration, points: ordered };
+    if (!best || (clock && !best.clock) || (!!clock === !!best.clock && duration < best.duration)) best = { duration, points: ordered, clock };
   };
 
   for (let record = 0; record < recordCount; record += 1) {
     const lap = value(record, "Lap");
-    const distance = value(record, "LapDistPct");
+    const rawDistance = value(record, "LapDistPct");
+    const distance = rawDistance >= -0.001 ? Math.max(0, rawDistance) : rawDistance;
     if (!Number.isFinite(lap) || lap <= 0 || !Number.isFinite(distance) || distance < 0 || distance > 1.01) continue;
     if (lap !== currentLap) {
-      finishLap();
+      finishLap(record);
       currentLap = lap;
       points = [];
       touchedPit = false;
@@ -247,15 +290,15 @@ export function ibtToBestLapCsv(buffer: ArrayBuffer) {
       values: exported.map((name) => value(record, name)),
     });
   }
-  finishLap();
-  const bestLap = best as { duration: number; points: LapPoint[] } | null;
+  finishLap(recordCount);
+  const bestLap = best as Candidate | null;
   if (!bestLap) throw new Error("Nenhuma volta completa fora dos boxes foi encontrada no IBT");
   const stride = Math.max(1, Math.ceil(bestLap.points.length / 1800));
   const headers = ["LapDistPct", ...exported];
   const rows = bestLap.points.filter((_, index) => index % stride === 0).map((point) =>
     [point.distance, ...point.values].map((item) => Number.isFinite(item) ? item : "").join(",")
   );
-  return { csv: [headers.join(","), ...rows].join("\n"), duration: bestLap.duration, samples: rows.length };
+  return { csv: [headers.join(","), ...rows].join("\n"), duration: bestLap.duration, clock: bestLap.clock, samples: rows.length };
 }
 
 export function interpolate(points: TracePoint[], distance: number, field: ChannelKey) {
