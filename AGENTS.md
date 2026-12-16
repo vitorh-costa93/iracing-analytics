@@ -31,7 +31,7 @@ Estas instruções valem para todo o repositório (fonte das regras). Consulte a
 ## Validação antes de commit
 
 1. Revise `git diff` e confirme que o escopo é o solicitado.
-2. Para código, rode os testes disponíveis (`npm test`, ou o comando definido em `package.json`); agentes intermediários podem rodar testes focados, com a suíte final sob responsabilidade da integração.
+2. Para código, rode os testes disponíveis (`npm test`, ou o comando definido em `package.json`). Na integração final, execute a suíte completa.
 3. Para código, rode `npm run build` na integração final e corrija erros; não repita builds já aprovados para o mesmo estado relevante.
 4. Para mudanças de dados, valide a query/view no schema real e compare amostras antes/depois, incluindo reexecução do sync para testar idempotência.
 5. Não faça commit/push com testes ou build falhando sem documentar e obter autorização explícita.
@@ -50,9 +50,7 @@ Estas instruções valem para todo o repositório (fonte das regras). Consulte a
 ## Execução econômica
 - Leia `docs/CODEX_CONTINUIDADE.md` somente ao retomar trabalho; atualize-o ao fechar uma etapa, sem copiar histórico ou segredos.
 - Busque arquivos e seções relevantes antes de carregar documentos inteiros. Seções históricas são contexto sob demanda.
-- Tarefas pequenas são diretas; delegue apenas trabalho independente extenso ou revisão de risco, com escopo e critério de aceite.
-- Um responsável integra e valida o estado final. Subagentes fazem testes focados e devolvem evidência; não repetem toda a suíte/build por hábito.
-- Alterações somente em instruções/documentação exigem revisão de diff e links, sem build de aplicação. Para código, cumpra as verificações abaixo; repita se o estado relevante mudar.
+- Alterações somente em instruções/documentação exigem revisão de diff e links, sem build de aplicação. Para código, repita as verificações do projeto se o estado relevante mudar.
 - Consulte `docs/CODEX_CONTEXTO.md` quando existir para localizar seções de contexto.
 
 ## Cache compartilhado
