@@ -1,5 +1,8 @@
 # Continuidade — iracing-analytics
 
+## Race Debrief parcial — 16/12/2026
+- A rota race-debrief e RaceDebriefView separam a lista da análise de voltas. O limite de cinco voltas em lib/race-debrief-laps.ts vale só para a análise. Cache v4. Testados link direto, campo da corrida e alternância entre resumo e análise completa. Build aprovado, 585 testes passaram e 1 foi ignorado.
+
 ## Histórico semanal compacto — 16/12/2026
 - WeekHistory.tsx e night-grid-overview.css mantêm a seleção e os dados da semana em cards de 46 px. Conferidos desktop e celular com rolagem na faixa. 585 testes passaram e 1 foi ignorado.
 

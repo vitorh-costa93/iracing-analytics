@@ -13,7 +13,7 @@ import { analyzeSelfConsistency, type SelfSection } from "@/lib/self-consistency
 import { describeSelfSection, rightAndWrong, strengthsAndImprovements } from "@/lib/debrief-talk";
 import { buildSectorReport } from "@/lib/sector-report";
 import { raceWinnerGap } from "@/lib/winner-gap";
-import { classifyRaceLaps, lapSetKey, MIN_RACE_LAPS, parseLapTimeText, type RaceLapRow } from "@/lib/race-debrief-laps";
+import { classifyRaceLaps, lapSetKey, canAnalyzeRaceLaps, parseLapTimeText, type RaceLapRow } from "@/lib/race-debrief-laps";
 import { buildBestPasses } from "@/lib/debrief-best-pass";
 import { sectorSpreadRatio } from "@/lib/sector-consistency";
 
@@ -32,7 +32,7 @@ import { sectorSpreadRatio } from "@/lib/sector-consistency";
  * não é gravado (só lido), para testes locais não escreverem no banco de produção; um cache em
  * memória evita recalcular a cada abertura. O cache guarda só a análise de voltas e telemetria;
  * race_results e iRating entram fora dele, em composeDebrief (auditoria B, 26/09/2026).
- * Piso: corridas com pelo menos MIN_RACE_LAPS (5) voltas completadas, como no Meu Debrief antigo.
+ * A lista inclui abandonos. Só corridas com cinco voltas completas passam pela análise.
  */
 export const maxDuration = 120;
 // Lê request.url, então o Next.js já deveria tratar como dinâmico sozinho -- declarado explícito por
@@ -77,7 +77,6 @@ async function loadRaces(driverId: string): Promise<RaceRow[]> {
     .from("race_results")
     .select("id,irstats_race_id,raced_at,series_name,car_name,track_name,car_id,track_id,category,grid_position,finish_position,laps,incidents,irating_delta,fastest_lap_time,winner_fastest_lap_time")
     .eq("driver_id", driverId)
-    .gte("laps", MIN_RACE_LAPS)
     .order("raced_at", { ascending: false })
     .limit(LIST_LIMIT);
   if (error) throw error;
@@ -333,9 +332,22 @@ async function buildAnalysis(driverId: string, race: RaceRow, session: SessionRo
 type Analysis = Awaited<ReturnType<typeof buildAnalysis>> & { lapSetKey?: string };
 
 /** Junta a análise (em cache) com os dados de race_results/iRating lidos agora. */
-async function composeDebrief(race: RaceRow, analysis: Analysis) {
+async function composeDebrief(race: RaceRow, analysis: Analysis | null) {
   const { data: rating } = await supabaseAdmin.from("v_race_results_irating").select("irating_before,irating_after").eq("id", race.id).maybeSingle();
-  const officialBest = parseLapTimeText(race.fastest_lap_time);
+  const result = {
+    id: race.id, irstatsRaceId: race.irstats_race_id, racedAt: race.raced_at, label: raceLabel(race), series: race.series_name,
+    car: race.car_name, track: race.track_name, carId: race.car_id, trackId: race.track_id, category: race.category,
+    grid: race.grid_position, finish: race.finish_position, incidents: race.incidents, laps: race.laps,
+    iratingDelta: race.irating_delta, iratingBefore: rating?.irating_before ?? null, iratingAfter: rating?.irating_after ?? null,
+  };
+  const officialBest = race.laps === 0 ? null : parseLapTimeText(race.fastest_lap_time);
+  if (!analysis) return {
+    race: result, summaryOnly: true,
+    pace: { bestLap: officialBest, cleanAverage: null, cleanLaps: 0, reference: null },
+    sample: { telemetryLaps: 0, lapsWithoutTelemetry: 0, robust: false },
+    micro: null, strengths: [], improvements: [], right: [], wrong: [], selfNote: null,
+    sections: [], sectors: null, sectorsMessage: null, discarded: [],
+  };
   const bestLap = officialBest ?? analysis.laps.bestFromLaps;
   const winner = raceWinnerGap(race.fastest_lap_time, race.winner_fastest_lap_time);
   const { strengths, improvements } = strengthsAndImprovements({
@@ -345,12 +357,7 @@ async function composeDebrief(race: RaceRow, analysis: Analysis) {
     brakeRepeatShare: analysis.brakeRepeatShare, worstSector: analysis.worstSector, sections: analysis.sections,
   });
   return {
-    race: {
-      id: race.id, irstatsRaceId: race.irstats_race_id, racedAt: race.raced_at, label: raceLabel(race), series: race.series_name,
-      car: race.car_name, track: race.track_name, carId: race.car_id, trackId: race.track_id, category: race.category,
-      grid: race.grid_position, finish: race.finish_position, incidents: race.incidents, laps: race.laps,
-      iratingDelta: race.irating_delta, iratingBefore: rating?.irating_before ?? null, iratingAfter: rating?.irating_after ?? null,
-    },
+    race: result,
     pace: {
       bestLap, cleanAverage: analysis.laps.cleanAverage, cleanLaps: analysis.laps.cleanLaps,
       reference: analysis.referenceGap !== null ? { kind: "reference" as const, gap: analysis.referenceGap }
@@ -373,18 +380,23 @@ async function handleGet(request: Request) {
     const driverId = await currentDriverId();
     const params = new URL(request.url).searchParams;
     const races = await loadRaces(driverId);
-    if (!races.length) return cachedJson({ status: "ok", races: [], selectedId: null, debrief: null, message: `Nenhuma corrida com pelo menos ${MIN_RACE_LAPS} voltas importada do iRStats ainda.` }, { sMaxAge: 60, tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef] });
-    const sessionsByRace = await matchSessions(driverId, races);
-    const allLaps = await loadRaceLaps(driverId, [...sessionsByRace.values()], races);
+    if (!races.length) return cachedJson({ status: "ok", races: [], selectedId: null, debrief: null, message: "Nenhuma corrida registrada ainda." }, { sMaxAge: 60, tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef] });
+    const analyzable = races.filter((race) => canAnalyzeRaceLaps(race.laps));
+    const sessionsByRace = await matchSessions(driverId, analyzable);
+    const allLaps = await loadRaceLaps(driverId, [...sessionsByRace.values()], analyzable);
 
     const list = races.map((race) => {
-      const laps = lapsOfSession(allLaps, sessionsByRace.get(race.id), race);
-      return { id: race.id, label: raceLabel(race), category: race.category, hasSession: sessionsByRace.has(race.id) || laps.length > 0, telemetryLaps: laps.filter((lap) => lap.telemetry_path).length };
+      const summaryOnly = !canAnalyzeRaceLaps(race.laps);
+      const laps = summaryOnly ? [] : lapsOfSession(allLaps, sessionsByRace.get(race.id), race);
+      return { id: race.id, label: raceLabel(race), summaryOnly, laps: race.laps, category: race.category, hasSession: sessionsByRace.has(race.id) || laps.length > 0, telemetryLaps: laps.filter((lap) => lap.telemetry_path).length };
     });
     const requested = params.get("raceId");
     const selected = races.find((race) => race.id === requested || String(race.irstats_race_id) === requested)
       ?? races.find((race) => (list.find((item) => item.id === race.id)?.telemetryLaps ?? 0) >= 3)
       ?? races[0];
+    const respond = (debrief: Awaited<ReturnType<typeof composeDebrief>>) =>
+      cachedJson({ status: "ok", races: list, selectedId: selected.id, debrief }, { sMaxAge: 300, swr: 3600, tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef] });
+    if (!canAnalyzeRaceLaps(selected.laps)) return respond(await composeDebrief(selected, null));
     const session = sessionsByRace.get(selected.id);
     const raceLaps = lapsOfSession(allLaps, session, selected);
     const key = `${CACHE_PREFIX}${selected.irstats_race_id}`;
@@ -423,10 +435,10 @@ async function handleGet(request: Request) {
 
     const debrief = await composeDebrief(selected, analysis);
     if (blocked) return NextResponse.json({ status: "ok", races: list, selectedId: selected.id, debrief }, { headers: { "Cache-Control": "no-store" } });
-    return cachedJson({ status: "ok", races: list, selectedId: selected.id, debrief }, { sMaxAge: 300, swr: 3600, tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef] });
+    return respond(debrief);
   } catch (error) {
     return NextResponse.json({ status: "error", message: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 }
 
-export const GET = withDurableCache(handleGet, { version: "race-debrief-v3", tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef], ttlSeconds: 300 });
+export const GET = withDurableCache(handleGet, { version: "race-debrief-v4", tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef], ttlSeconds: 300 });

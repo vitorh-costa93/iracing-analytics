@@ -29,6 +29,7 @@
 .ngr-loading { font-size: var(--text-sm); color: var(--ng-soft); }
 
 /* KPIs (sem a barrinha de categoria do KpiCard: o mockup do debrief não tem) */
+.ngr-kpis[data-summary] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
 .ngr-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-4); }
 .ngr-kpi {
   position: relative;

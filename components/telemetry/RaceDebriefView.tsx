@@ -20,13 +20,14 @@ import RaceFieldView from "@/components/telemetry/RaceFieldView";
  * Consistência" compara o piloto com ele mesmo nas voltas da corrida, por trecho (curvas coladas
  * formam uma sequência). CSS em app/night-grid-debrief.css (prefixo .ngr-).
  */
-type RaceOption = { id: string; label: string; category: string | null; hasSession: boolean; telemetryLaps: number };
+type RaceOption = { summaryOnly?: boolean; laps: number | null; id: string; label: string; category: string | null; hasSession: boolean; telemetryLaps: number };
 type SectionPayload = {
   id: string; label: string; isSequence: boolean; laps: number;
   variation: { brake: Variation; throttle: Variation; steering: Variation };
   talk: SelfSectionTalk;
 };
 type Debrief = {
+  summaryOnly?: boolean;
   race: {
     id: string; irstatsRaceId?: number; label: string; car: string | null; track: string | null; carId: number | null; trackId: number | null; category: string | null;
     grid: number | null; finish: number | null; incidents: number | null; laps: number | null;
@@ -127,16 +128,17 @@ export default function RaceDebriefView({ onOpenReference }: { onOpenReference?:
   const microTone = !micro || micro.reference === null ? undefined : micro.perLap <= micro.reference ? "gain" : micro.perLap <= micro.reference * 1.15 ? "caution" : "loss";
   const bestLap = pace.bestLap;
   const avgGap = bestLap !== null && pace.cleanAverage !== null ? pace.cleanAverage - bestLap : null;
-  const sampleText = sample.telemetryLaps
+  const summaryOnly = debrief.summaryOnly;
+  const sampleText = summaryOnly ? (race.laps === 0 ? "Sem volta completa" : "Resumo da corrida") : sample.telemetryLaps
     ? `${sample.robust ? "amostra robusta" : "amostra limitada"} · ${sample.telemetryLaps} ${sample.telemetryLaps === 1 ? "volta analisada" : "voltas analisadas"}`
     : "sem telemetria armazenada";
-  const options = races.map((item) => ({ value: item.id, label: `${item.label}${item.telemetryLaps >= 3 ? "" : !item.hasSession ? " · sem sessão registrada" : " · sem telemetria"}` }));
+  const options = races.map((item) => ({ value: item.id, label: `${item.label}${item.summaryOnly ? (item.laps === 0 ? " · 0 voltas" : " · resumo") : item.telemetryLaps >= 3 ? "" : !item.hasSession ? " · sem sessão registrada" : " · sem telemetria"}` }));
 
   return (
     <div className="ngr-screen" aria-busy={loading}>
       {error && <div className="ngt-state" data-tone="error">{error}<button type="button" className="ngt-link-button" onClick={() => setRetry((count) => count + 1)}>Tentar novamente</button></div>}
       <div className="ngr-toolbar ng-filter-bar">
-        <SelectPill icon={Flag} ariaLabel="Corrida" value={raceId ?? race.id} options={options} className="ngr-race-select"
+        <SelectPill icon={Flag} ariaLabel="Corrida" value={loading ? raceId ?? race.id : race.id} options={options} className="ngr-race-select"
           onChange={(value) => {
             setRaceId(value);
             if (typeof window !== "undefined") {
@@ -150,10 +152,10 @@ export default function RaceDebriefView({ onOpenReference }: { onOpenReference?:
         <Chip tone={sample.robust ? "gain" : "neutral"}>{sampleText}</Chip>
         {loading && <span className="ngr-loading">atualizando…</span>}
         <div className="ngr-spacer" />
-        <div className="ngr-hint">O ritmo aqui é medido pela sua melhor volta da corrida</div>
+        <div className="ngr-hint">{summaryOnly ? "A análise de ritmo exige 5 voltas completas." : "O ritmo aqui é medido pela sua melhor volta da corrida"}</div>
       </div>
 
-      <div className="ngr-kpis">
+      <div className="ngr-kpis" data-summary={summaryOnly || undefined}>
         <div className="ngr-kpi">
           <div className="ngr-kpi-label">Resultado</div>
           <div className="ngr-kpi-value" data-tone={resultTone}>{race.finish !== null ? `P${race.finish}` : "—"}</div>
@@ -164,30 +166,31 @@ export default function RaceDebriefView({ onOpenReference }: { onOpenReference?:
           <div className="ngr-kpi-value" data-tone={iratingTone}>{race.iratingDelta === null ? "—" : `${race.iratingDelta > 0 ? "+" : race.iratingDelta < 0 ? "−" : ""}${Math.abs(race.iratingDelta)}`}</div>
           <div className="ngr-kpi-sub">{CATEGORY_LABEL[race.category ?? ""] ?? "Categoria"}{race.iratingBefore !== null && race.iratingAfter !== null ? ` · ${thousands(race.iratingBefore)} → ${thousands(race.iratingAfter)}` : ""}</div>
         </div>
-        <div className="ngr-kpi">
+        {(!summaryOnly || bestLap !== null) && <div className="ngr-kpi">
           <div className="ngr-kpi-label">Melhor volta</div>
           <div className="ngr-kpi-value">{bestLap !== null ? formatLapTime(bestLap) : "—"}</div>
-          <div className="ngr-kpi-sub">{pace.cleanAverage !== null && avgGap !== null ? `ritmo médio ${shortLap(pace.cleanAverage)} · ${signed(avgGap, 2)}` : "sem voltas limpas suficientes"}</div>
-        </div>
+          <div className="ngr-kpi-sub">{pace.cleanAverage !== null && avgGap !== null ? `ritmo médio ${shortLap(pace.cleanAverage)} · ${signed(avgGap, 2)}` : summaryOnly ? "tempo oficial" : "sem voltas limpas suficientes"}</div>
+        </div>}
         <div className="ngr-kpi">
           <div className="ngr-kpi-label">Incidentes</div>
           <div className="ngr-kpi-value" data-tone={race.incidents === null ? undefined : race.incidents === 0 ? "gain" : "caution"}>{race.incidents !== null ? `${race.incidents} x` : "—"}</div>
-          <div className="ngr-kpi-sub">{perLapIncidents !== null ? `${decimal(perLapIncidents, 3)}/volta · ${race.laps} voltas` : "sem registro"}</div>
+          <div className="ngr-kpi-sub">{race.laps === 0 ? "0 voltas completas" : perLapIncidents !== null ? `${decimal(perLapIncidents, 3)}/volta · ${race.laps} ${race.laps === 1 ? "volta" : "voltas"}` : "sem registro"}</div>
         </div>
-        <div className="ngr-kpi">
+        {!summaryOnly && <div className="ngr-kpi">
           <div className="ngr-kpi-label">Microcorreções</div>
           <div className="ngr-kpi-value" data-tone={microTone}>{micro ? `${decimal(micro.perLap, 0)}/volta` : "—"}</div>
           <div className="ngr-kpi-sub">{!micro ? "precisa de telemetria da corrida" : micro.reference !== null ? `sua volta de referência: ${Math.round(micro.reference)}/volta` : "sem referência"}</div>
-        </div>
+        </div>}
       </div>
 
-      <div className="ngr-two">
+      {!summaryOnly && <div className="ngr-two">
         <Panel kicker="Pontos fortes" title="O que manter"><Bullets items={debrief.strengths} tone="gain" /></Panel>
         <Panel kicker="Pontos de melhoria" title="Onde focar no treino"><Bullets items={debrief.improvements} tone="loss" /></Panel>
-      </div>
+      </div>}
 
       {race.irstatsRaceId !== undefined && <RaceFieldView subsessionId={race.irstatsRaceId} category={race.category} />}
 
+      {!summaryOnly && <>
       <div className="ngr-pace-row">
         <Panel kicker="Ritmo" title="Quanto você está da sua melhor volta" subtitle="Uma volta de referência, sem volta a volta: o que importa é a distância até ela">
           {bestLap === null ? <div className="ngr-empty">Sem tempo de volta registrado nesta corrida.</div> : (
@@ -284,6 +287,7 @@ export default function RaceDebriefView({ onOpenReference }: { onOpenReference?:
           <div key={`${lap.lapNumber}-${index}`} className="ngr-discard"><span>Volta {lap.lapNumber ?? "?"} <em>{formatLapTime(lap.lapTime)}</em></span><span>{lap.reason}</span></div>
         ))}
       </Panel>
+      </>}
     </div>
   );
 }

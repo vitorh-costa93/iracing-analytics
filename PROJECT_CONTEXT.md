@@ -1,5 +1,7 @@
 # Racing Analytics — contexto do projeto
 
+16/12/2026 — Race Debrief lista as 40 corridas mais recentes, incluindo abandonos com zero voltas. Abaixo de cinco voltas completas, exibe o resultado, o iRating, incidentes, melhor volta oficial se houver e o campo disponível. A seleção automática ainda prioriza corridas com telemetria.
+
 16/12/2026 — WeekHistory exibe categoria, pista, bandeira com quantidade de corridas e Δ médio em uma linha por card. Nomes completos e métricas ficam no título e no rótulo acessível. A faixa permite rolagem horizontal em espaços de até 505 px.
 
 15/12/2026 — A Visão Geral exibe o histórico da semana em uma linha de três colunas, na ordem Super Formula, GT3 e IMSA. Cada coluna agrega corrida e Δ médio de iRating nas pistas programadas, com média a partir de duas corridas. O grupo considera SF23, GT3 ou GTP/LMP2 conforme o calendário, sem inferir a série histórica. Funciona antes da primeira volta e ativa a seleção de telemetria com atividade.
