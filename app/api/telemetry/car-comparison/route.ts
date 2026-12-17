@@ -1389,7 +1389,7 @@ async function buildComparison(request: Request, driverId: string, trackId: numb
   };
 }
 
-async function handleGet(request: Request) {
+async function handleGet(request: Request): Promise<Response> {
   try {
     const { data: driver } = await supabaseAdmin.from("drivers").select("id").order("updated_at", { ascending: false }).limit(1).single();
     if (!driver) throw new Error("Piloto não encontrado");
