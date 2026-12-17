@@ -3,7 +3,6 @@ import { NextRequest } from "next/server";
 import { GET } from "./route";
 
 const state = vi.hoisted(() => ({ bounds: [] as string[], queries: 0 }));
-vi.mock("@/lib/debrief-field-data", () => ({ fieldMetricsFor: async () => new Map() }));
 vi.mock("@/lib/cache", () => {
   const cache = new Map();
   return {
@@ -17,17 +16,16 @@ vi.mock("@/lib/cache", () => {
   };
 });
 vi.mock("@/lib/supabase-admin", () => ({
-  supabaseAdmin: { from: (table: string) => {
-    const query = {
-      select: () => query, order: () => query, limit: () => query, eq: () => query,
-      maybeSingle: async () => ({ data: { id: "driver" } }),
-      data: table === "v_season_summary" ? [{ season_id: 36, season_name: "Test" }] :
-        table === "v_season_calendar" ? [{ season_id: 36, season_start: "2026-12-14" }] : [],
-      gte: (_: string, value: string) => { state.bounds.push(">=" + value); return query; },
-      lt: (_: string, value: string) => { state.bounds.push("<" + value); return query; },
-      range: async () => { state.queries++; return { data: [] }; },
-    };
-    return query;
+  supabaseAdmin: { rpc: async (name: string, args: { p_start: string; p_end: string }) => {
+    if (name === "analytics_history_meta") return { data: {
+      driver: { id: "driver" }, summary: [{ season_id: 36, season_name: "Test" }],
+      calendar: [{ season_id: 36, season_start: "2026-12-14" }], histPerf: [],
+    } };
+    if (name !== "analytics_history_races") throw new Error("Unexpected grid query");
+    if (args.p_start) state.bounds.push(">=" + args.p_start);
+    if (args.p_end) state.bounds.push("<" + args.p_end);
+    state.queries++;
+    return { data: [] };
   } },
 }));
 

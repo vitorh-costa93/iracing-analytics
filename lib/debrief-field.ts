@@ -13,7 +13,7 @@ export const MIN_RATED_FOR_EXPECTED = 4;
 
 export type FieldResultRow = {
   subsession_id: number;
-  cust_id: number;
+  cust_id?: number; // History receives class rows already ordered by customer ID.
   car_class_id: number | null;
   laps_complete: number | null;
   best_lap_time: number | null;

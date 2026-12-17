@@ -1,5 +1,11 @@
 # Cache compartilhado (servidor/CDN)
 
+## Histórico completo em 17/12/2026
+
+A abertura com cache vazio faz até três chamadas de leitura. `analytics_history_meta` fornece piloto, temporadas e classes. `analytics_history_races` recebe o intervalo de 84 dias ou limites nulos para toda a carreira. `analytics_history_field` traz apenas a classe do piloto nas primeiras 200 corridas com ID numérico do segmento, incluindo não largantes. As linhas chegam em ordem de cust_id para preservar desempates. As tuplas JSON são escalares para o PostgREST e evitam o corte de 1.000 linhas. O servidor remonta os objetos em `lib/history-data.ts` e mantém as fórmulas de `raceFieldMetrics`. Nenhum participante individual vai para a resposta pública.
+
+Em uma comparação local do GT3 completo com o banco real e caches vazios, a leitura passou de 11 para 3 chamadas e de 1.374.136 para 513.798 bytes de respostas descomprimidas. O JSON final foi idêntico. Os valores não representam tráfego faturado. As janelas, tags e regras de invalidação permanecem as mesmas.
+
 ## Operação a partir de 17/12/2026
 
 - `reserve_telemetry_download` debita o tamanho registrado em Storage no dia UTC antes da leitura, sob concorrência. Teto de 100 MiB, quatro leituras simultâneas por instância. Range, ETag e tamanho validam a transferência. Reservas incertas permanecem debitadas até virar o dia. `downloads` conta autorizações, inclusive tentativas interrompidas. Não há reembolso automático nem tarefa de limpeza.

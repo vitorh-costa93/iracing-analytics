@@ -1,29 +1,12 @@
 import { measure, trackCalculation } from "@/lib/analytics-metrics";
 import { NextRequest } from "next/server";
 import { CACHE_TAGS, cachedJson, cachedQuery } from "@/lib/cache";
-import { supabaseAdmin } from "@/lib/supabase-admin";
+import { historyMeta, historyRaces, historyMetrics, type RawRace } from "@/lib/history-data";
 import { aggregateWinnerGapByTrack, dropEarlyExitRaces, normalizeRaceClass, type WinnerGapRace } from "@/lib/winner-gap";
-import { fieldMetricsFor } from "@/lib/debrief-field-data";
 import { leftOnTable, summarizeField, type RaceForField } from "@/lib/debrief-field";
-import type { RaceInput } from "@/lib/race-engineer-analysis";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-
-type RawRace = {
-  irstats_race_id: number | null;
-  raced_at: string;
-  category: "formula_car" | "sports_car" | "road" | null;
-  car_id: number | null;
-  car_name: string | null;
-  track_name: string | null;
-  series_name: string | null;
-  irating_delta: number | null;
-  finish_position: number | null;
-  fastest_lap_time: string | null;
-  class_fastest_lap_time: string | null;
-  laps: number | null;
-};
 
 type Segment = "sf" | "gt3" | "imsa";
 
@@ -39,27 +22,8 @@ async function handleHistory(request: NextRequest) {
     const segParam = (request.nextUrl.searchParams.get("segment") ?? "gt3") as Segment;
     const segment: Segment = segParam === "sf" || segParam === "imsa" ? segParam : "gt3";
     const epoch = Math.floor(Date.now() / 180_000);
-    const { driver, summary, calendar, histPerf } = await cachedQuery(["history-meta", epoch], async () => {
-      const { data: driver, error: driverError } = await supabaseAdmin
-        .from("drivers")
-        .select("id")
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (driverError) throw driverError;
-      if (!driver) throw new Error("Nenhum piloto encontrado.");
-
-      const [{ data: summary, error: summaryError }, { data: calendar, error: calendarError }, { data: histPerf, error: histPerfError }] = await Promise.all([
-        supabaseAdmin.from("v_season_summary").select("season_id,season_name"),
-        supabaseAdmin.from("v_season_calendar").select("season_id,season_start"),
-        supabaseAdmin.from("v_historical_performance").select("car,car_class"),
-      ]);
-      if (summaryError) throw summaryError;
-      if (calendarError) throw calendarError;
-      if (histPerfError) throw histPerfError;
-
-      return { driver, summary, calendar, histPerf };
-    }, { tags, revalidate: 360 });
+    const { driver, summary, calendar, histPerf } = await cachedQuery(
+      ["history-meta-v2", epoch], historyMeta, { tags, revalidate: 360 });
 
     const carClassByCar = new Map<string, string>();
     for (const row of histPerf ?? []) {
@@ -91,26 +55,8 @@ async function handleHistory(request: NextRequest) {
     const key = [driver.id, Number.isFinite(startMs) ? startMs : "all", epoch];
     const payload = await cachedQuery(["history-panel", ...key, segment], async () => {
       trackCalculation();
-      const filtered = await cachedQuery(["history-races", ...key], async () => {
-        const allRaces: RawRace[] = [];
-        for (let from = 0; ; from += 1000) {
-          const query = supabaseAdmin
-            .from("race_results")
-            .select("irstats_race_id,raced_at,category,car_id,car_name,track_name,series_name,irating_delta,finish_position,fastest_lap_time,class_fastest_lap_time,laps")
-            .eq("driver_id", driver.id);
-          if (Number.isFinite(startMs)) {
-            query.gte("raced_at", new Date(startMs).toISOString())
-              .lt("raced_at", new Date(startMs + 84 * 86_400_000).toISOString());
-          }
-          const { data, error } = await query.order("raced_at", { ascending: false })
-            .order("id").range(from, from + 999);
-          if (error) throw error;
-          allRaces.push(...((data ?? []) as RawRace[]));
-          if (!data || data.length < 1000) break;
-        }
-
-        return allRaces;
-      }, { tags, revalidate: 360 });
+      const filtered = await cachedQuery(["history-races-v2", ...key],
+        () => historyRaces(driver.id, startMs), { tags, revalidate: 360 });
 
       const matchesSegment = (row: RawRace, seg: Segment) => {
         const car = row.car_name ?? "";
@@ -168,33 +114,7 @@ async function handleHistory(request: NextRequest) {
 
       // Field metrics (Realizado vs Esperado, Taxa de conclusão, Ritmo no grid, Deixado na pista) for the selected segment across all filtered history
       const segRaces = filtered.filter((r) => matchesSegment(r, segment));
-      const raceInputs: RaceInput[] = segRaces
-        .filter((r): r is RawRace & { irstats_race_id: number } => typeof r.irstats_race_id === "number")
-        .slice(0, 200)
-        .map((r) => ({
-          irstats_race_id: r.irstats_race_id,
-          raced_at: r.raced_at,
-          car_id: r.car_id,
-          track_id: null,
-          car_name: r.car_name ?? "",
-          track_name: r.track_name ?? "",
-          series_name: r.series_name ?? "",
-          category: r.category === "formula_car" ? "formula_car" : "sports_car",
-          irating_delta: r.irating_delta,
-          finish_position: r.finish_position ?? 0,
-          laps: r.laps,
-          incidents: null,
-          season_week: null,
-          grid_position: null,
-          fastest_lap_time: r.fastest_lap_time,
-          winner_fastest_lap_time: r.class_fastest_lap_time,
-          class_fastest_lap_time: r.class_fastest_lap_time,
-          irating_after: 0,
-          position_change: null,
-          irating_before: 0,
-          sof: null,
-        }));
-      const metrics = await fieldMetricsFor(raceInputs);
+      const metrics = await historyMetrics(segRaces);
       const forField: RaceForField[] = segRaces.map((r) => ({
         subsessionId: r.irstats_race_id,
         delta: r.irating_delta ?? 0,

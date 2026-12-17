@@ -1,5 +1,9 @@
 # Racing Analytics — contexto do projeto
 
+## Leituras do Histórico em 17/12/2026
+
+Aplicar `supabase/migrations/20261217140000_history_reads.sql` antes da publicação. As três RPCs somente de leitura são restritas a service_role. A ordem das colunas compactadas deve acompanhar `lib/history-data.ts`. As demais páginas mantêm suas consultas. Ver [cache](docs/CACHE.md).
+
 ## Cache e limites em 17/12/2026
 
 Aplicar `supabase/migrations/20261217120000_analytics_cache_efficiency.sql` antes do código. As três novas RPCs são exclusivas de service_role. A reserva atômica substitui o débito posterior dos downloads da aplicação. Manter o teto de 100 MiB por dia UTC e o acesso a telemetria via `lib/telemetry-storage.ts`. Ver [cache e métricas](docs/CACHE.md) para dependências, aquecimento e retenção.
