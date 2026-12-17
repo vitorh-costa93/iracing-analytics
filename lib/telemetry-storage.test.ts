@@ -31,22 +31,29 @@ vi.mock("./cache", () => ({
 vi.mock("@/lib/supabase-admin", () => ({
   supabaseAdmin: {
     from: (table: string) => {
-      if (table === "telemetry_download_usage") {
-        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { bytes: state.usedToday }, error: null }) }) }) };
-      }
       return { update: (values: unknown) => ({ eq: async (_col: string, id: string) => { state.lapUpdates.push({ values, id }); return { error: null }; } }) };
     },
-    rpc: async (_name: string, args: { p_bytes: number; p_blocked: boolean }) => { state.recorded.push(args); return { error: null }; },
+    rpc: async (name: string, { p_path }: { p_path: string }) => {
+      if (name !== "reserve_telemetry_download" || p_path === "rpc-error") return { error: true };
+      const bytes = state.objects.get(p_path)?.length;
+      if (!bytes) return { data: { status: "unavailable" } };
+      const blocked = state.usedToday + bytes > 100 * 1024 * 1024;
+      state.recorded.push({ p_bytes: blocked ? 0 : bytes, p_blocked: blocked });
+      if (!blocked) state.usedToday += bytes;
+      return { data: { status: blocked ? "blocked" : "reserved", bytes, etag: "test" } };
+    },
     storage: {
       from: () => ({
-        download: async (path: string) => {
-          state.downloads.push(path);
-          const body = state.objects.get(path);
-          return body ? { data: new Blob([new Uint8Array(body)]), error: null } : { data: null, error: new Error("not found") };
-        },
         upload: async (path: string, body: Buffer, opts: { contentType?: string }) => { state.uploads.push({ path, body, contentType: opts?.contentType }); return { error: null }; },
       }),
     },
+  },
+}));
+
+vi.mock("./reserved-object", () => ({
+  readReservedObject: async (_bucket: string, path: string) => {
+    state.downloads.push(path);
+    return state.objects.get(path);
   },
 }));
 
@@ -138,6 +145,7 @@ describe("shared telemetry", () => {
 
   it("reports a blocked read to every waiter and retries after recovery", async () => {
     const path = "laps/1/blocked.csv";
+    state.objects.set(path, Buffer.from("x"));
     state.usedToday = mod.TELEMETRY_DAILY_DOWNLOAD_BUDGET_BYTES;
     const a = vi.fn(), b = vi.fn();
     expect(await Promise.all([read(path, 35, a), read(path, 35, b)])).toEqual([null, null]);
@@ -180,4 +188,22 @@ it("changes trace priority at the official season boundary, including date-only 
   expect(currentTraceSeason(rows, { seasonId: 35 }, reset)).toBeNull();
   expect(currentTraceSeason(rows, { seasonId: "36" }, reset)?.week).toBe(1);
   expect(currentTraceSeason(rows, {}, reset)).toBeNull();
+});
+
+it("reserves before downloading across concurrent instances and fails closed on RPC errors", async () => {
+  state.usedToday = 99 * 1024 * 1024;
+  vi.resetModules();
+  const second = await import("./telemetry-storage");
+  const blocked = vi.fn();
+  const results = await Promise.all(Array.from({ length: 10 }, (_, i) => {
+    const path = "concurrent-" + i;
+    state.objects.set(path, Buffer.alloc(256 * 1024));
+    return (i % 2 ? mod : second).downloadTelemetryBytes(path, "telemetry", blocked);
+  }));
+  expect(results.filter(Boolean)).toHaveLength(4);
+  expect(state.usedToday).toBe(100 * 1024 * 1024);
+  expect(blocked).toHaveBeenCalledTimes(6);
+  expect(await second.downloadTelemetryBytes("rpc-error", "telemetry", blocked)).toBeNull();
+  expect(blocked).toHaveBeenCalledTimes(7);
+  expect(state.downloads).toHaveLength(4);
 });

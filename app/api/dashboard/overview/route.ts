@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { withDurableCache } from "@/lib/durable-cache";
 import { analyticsValidUntil, nextAnalyticsBoundary } from "@/lib/analytics-validity";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { CACHE_TAGS, cachedJson, invalidate, noStoreJson } from "@/lib/cache";
+import { CACHE_TAGS, cachedJson, cachedQuery, invalidate, noStoreJson } from "@/lib/cache";
 import { aggregateWinnerGapByTrack, dropEarlyExitRaces, parseLapTimeSeconds, type WinnerGapRace } from "@/lib/winner-gap";
 import { fieldMetricsFor } from "@/lib/debrief-field-data";
 
@@ -561,49 +561,18 @@ async function handleGet(request: Request) {
     // Contexto de Corrida (SoF/incidentes) da varredura anterior. Streak atual = corridas
     // consecutivas MAIS RECENTES com irating_delta > 0, contando pra trás a partir de agora (para
     // no primeiro delta <= 0); recorde all-time = a maior sequência já feita, em qualquer season.
-    // Precisa da carreira INTEIRA por carteira (não só seasonRaces, que só cobre 2 seasons) --
-    // iRStats cobre desde a primeira season deste piloto (1.153 corridas formula+sports na
-    // carreira toda). Um .range(0, 4999) sozinho NÃO basta -- o PostgREST tem seu próprio
-    // max_rows=1000 no servidor, que corta a resposta em 1000 linhas silenciosamente (sem erro)
-    // *independente* do range pedido pelo cliente -- confirmado ao vivo: a "sequência atual"
-    // saía errada (13/5 em vez de 0/0) porque a página cortada parava em abril/2026, nunca
-    // alcançando as corridas de setembro. Paginado em blocos de 1000, mesmo padrão já usado no
-    // backfill de app/api/sync/irstats/route.ts pelo mesmo motivo.
-    const career: { raced_at: string; irating_delta: number; category: "formula_car" | "sports_car" }[] = [];
-    {
-      const pageSize = 1000;
-      for (let offset = 0; ; offset += pageSize) {
-        const { data: page, error: pageError } = await supabaseAdmin
-          .from("race_results")
-          .select("raced_at,irating_delta,category")
-          .eq("driver_id", driver.id)
-          .in("category", ["formula_car", "sports_car"])
-          .order("raced_at", { ascending: true })
-          .range(offset, offset + pageSize - 1);
-        if (pageError) throwSupabaseError("race_results (streaks)", pageError);
-        career.push(...((page ?? []) as typeof career));
-        if (!page || page.length < pageSize) break;
-      }
-    }
-
-    // Gap to the best lap of your class in each race, per track. Only races with class_fastest_lap_time
-    // (set on import, one-time bookmarklet backfill for older races) enter.
-    const winnerGapAllRows: WinnerGapRace[] = [];
-    {
-      const pageSize = 1000;
-      for (let offset = 0; ; offset += pageSize) {
-        const { data: page, error: pageError } = await supabaseAdmin
-          .from("race_results")
-          .select("track_name,car_name,series_name,laps,fastest_lap_time,class_fastest_lap_time")
-          .eq("driver_id", driver.id)
-          .not("class_fastest_lap_time", "is", null)
-          .order("raced_at", { ascending: true })
-          .range(offset, offset + pageSize - 1);
-        if (pageError) throwSupabaseError("race_results (winner gap)", pageError);
-        winnerGapAllRows.push(...((page ?? []) as WinnerGapRace[]));
-        if (!page || page.length < pageSize) break;
-      }
-    }
+    // A RPC agrega a carreira inteira sem truncar as linhas no limite do PostgREST.
+    const loadCareer = async () => {
+      const { data, error } = await supabaseAdmin.rpc("analytics_career_rollup", { p_driver: driver.id });
+      if (error) throwSupabaseError("race_results (career)", error);
+      return data as {
+        career: { raced_at: string; irating_delta: number; category: "formula_car" | "sports_car" }[];
+        gaps: WinnerGapRace[];
+      };
+    };
+    const { career, gaps: winnerGapAllRows } = refresh ? await loadCareer() :
+      await cachedQuery(["career-v1", driver.id, Math.floor(Date.now() / 300_000)], loadCareer,
+        { tags: [CACHE_TAGS.results], revalidate: 600 });
     const winnerGapRows = dropEarlyExitRaces(winnerGapAllRows);
     const winnerGapByTrack = aggregateWinnerGapByTrack(winnerGapRows);
     // Mesmos recortes do "Performance por contexto" (Super Formula, GT3, IMSA GTP/LMP2): a classe de cada
@@ -736,20 +705,11 @@ async function handleGet(request: Request) {
     const anchorTimes = ([anchors.formula_car, anchors.sports_car].filter(Boolean) as { rating: number; recordedAt: string }[])
       .map((a) => new Date(a.recordedAt).getTime());
     if (anchorTimes.length) {
-      const earliestAnchorIso = new Date(Math.min(...anchorTimes)).toISOString();
-      const { data: sinceAnchorRows, error: sinceAnchorError } = await supabaseAdmin
-        .from("race_results")
-        .select("category,raced_at,irating_delta")
-        .eq("driver_id", driver.id)
-        .gt("raced_at", earliestAnchorIso);
-      if (sinceAnchorError) throwSupabaseError("race_results (irating reconstruction since anchor)", sinceAnchorError);
-      const deltasSinceEarliestAnchor = (sinceAnchorRows ?? []) as { category: string; raced_at: string; irating_delta: number }[];
-
       for (const category of ["formula_car", "sports_car"] as const) {
         const anchor = anchors[category];
         if (!anchor) continue;
         const anchorTime = new Date(anchor.recordedAt).getTime();
-        const deltaSum = deltasSinceEarliestAnchor
+        const deltaSum = career
           .filter((row) => row.category === category && new Date(row.raced_at).getTime() > anchorTime)
           .reduce((sum, row) => sum + row.irating_delta, 0);
         latestRatings[category] = anchor.rating + deltaSum;

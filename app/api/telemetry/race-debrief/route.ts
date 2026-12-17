@@ -1,5 +1,5 @@
 import { currentTraceSeason, telemetryCalendar } from "@/lib/telemetry-calendar";
-import { CACHE_TAGS, cachedJson } from "@/lib/cache";
+import { CACHE_TAGS, cachedJson, cachedQuery } from "@/lib/cache";
 import { withDurableCache } from "@/lib/durable-cache";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
@@ -113,25 +113,27 @@ async function matchSessions(driverId: string, races: RaceRow[]) {
 }
 
 /** Voltas de corrida (sessionType 3) dos eventos, paginadas. */
-async function loadRaceLaps(driverId: string, sessions: SessionRow[], races: RaceRow[] = []) {
+type Coverage = { event: string; car_id: number; telemetry_path: string | null };
+async function loadRaceLaps<Summary extends boolean>(driverId: string, sessions: SessionRow[], races: RaceRow[], summary: Summary) {
+  type Lap = Summary extends true ? Coverage : Coverage & RaceLapRow;
   // Também os eventos nativos do agente (`iracing:<irstats_race_id>`) de cada corrida, mesmo quando a
   // sessão escolhida é a do Garage61 (ou quando a sessão nativa ainda não foi gravada).
   const eventIds = [...new Set([
     ...sessions.map((session) => session.garage61_event_id),
     ...races.map((race) => `iracing:${race.irstats_race_id}`),
   ].filter((id): id is string => !!id))];
-  const rows: (RaceLapRow & { event: string; car_id: number })[] = [];
+  const rows: Lap[] = [];
   if (!eventIds.length) return rows;
   for (let offset = 0; ; offset += LAPS_PAGE) {
     const { data, error } = await supabaseAdmin
       .from("laps")
-      .select("id,car_id,lap_number,lap_time,clean,off_track,pit_in,pit_out,pit_lane,incomplete,missing,telemetry_path,event:garage61_payload->>event")
+      .select(summary ? "car_id,telemetry_path,event:garage61_payload->>event" : "id,car_id,lap_number,lap_time,clean,off_track,pit_in,pit_out,pit_lane,incomplete,missing,telemetry_path,event:garage61_payload->>event")
       .eq("driver_id", driverId)
       .in("garage61_payload->>event", eventIds)
       .eq("garage61_payload->>sessionType", "3")
       .range(offset, offset + LAPS_PAGE - 1);
     if (error) throw error;
-    rows.push(...((data ?? []) as unknown as (RaceLapRow & { event: string; car_id: number })[]));
+    rows.push(...((data ?? []) as unknown as Lap[]));
     if (!data || data.length < LAPS_PAGE) break;
   }
   return rows;
@@ -142,7 +144,7 @@ async function loadRaceLaps(driverId: string, sessions: SessionRow[], races: Rac
  * `iracing:<id>`) tiver mais voltas com telemetria, usa as do agente. Sem sessão casada, usa as do
  * agente se existirem. Nunca soma as duas fontes (seriam a mesma volta duplicada).
  */
-function lapsOfSession(allLaps: (RaceLapRow & { event: string; car_id: number })[], session: SessionRow | undefined, race?: RaceRow) {
+function lapsOfSession<L extends Coverage>(allLaps: L[], session: SessionRow | undefined, race?: RaceRow) {
   const sessionLaps = session ? allLaps.filter((lap) => lap.event === session.garage61_event_id && lap.car_id === session.car_id) : [];
   if (!race) return sessionLaps;
   const nativeEvent = `iracing:${race.irstats_race_id}`;
@@ -378,21 +380,30 @@ async function composeDebrief(race: RaceRow, analysis: Analysis | null) {
   };
 }
 
-async function handleGet(request: Request) {
-  try {
-    const driverId = await currentDriverId();
-    const params = new URL(request.url).searchParams;
+async function raceSelector(driverId: string, refresh: boolean) {
+  const load = async () => {
     const races = await loadRaces(driverId);
-    if (!races.length) return cachedJson({ status: "ok", races: [], selectedId: null, debrief: null, message: "Nenhuma corrida registrada ainda." }, { sMaxAge: 60, tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef] });
     const analyzable = races.filter((race) => canAnalyzeRaceLaps(race.laps));
     const sessionsByRace = await matchSessions(driverId, analyzable);
-    const allLaps = await loadRaceLaps(driverId, [...sessionsByRace.values()], analyzable);
+    const allLaps = await loadRaceLaps(driverId, [...sessionsByRace.values()], analyzable, true);
 
     const list = races.map((race) => {
       const summaryOnly = !canAnalyzeRaceLaps(race.laps);
       const laps = summaryOnly ? [] : lapsOfSession(allLaps, sessionsByRace.get(race.id), race);
       return { id: race.id, label: raceLabel(race), summaryOnly, laps: race.laps, category: race.category, hasSession: sessionsByRace.has(race.id) || laps.length > 0, telemetryLaps: laps.filter((lap) => lap.telemetry_path).length };
     });
+    return { races, list, sessions: [...sessionsByRace.entries()] };
+  };
+  return refresh ? load() : cachedQuery(["race-selector-v1", driverId, Math.floor(Date.now() / 120_000)],
+    load, { tags: [CACHE_TAGS.results, CACHE_TAGS.laps], revalidate: 240 });
+}
+
+async function handleGet(request: Request) {
+  try {
+    const driverId = await currentDriverId();
+    const params = new URL(request.url).searchParams;
+    const { races, list, sessions } = await raceSelector(driverId, params.has("refresh") || request.headers.has("authorization"));
+    if (!races.length) return cachedJson({ status: "ok", races: [], selectedId: null, debrief: null, message: "Nenhuma corrida registrada ainda." }, { sMaxAge: 60, tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef] });
     const requested = params.get("raceId");
     const selected = races.find((race) => race.id === requested || String(race.irstats_race_id) === requested)
       ?? races.find((race) => (list.find((item) => item.id === race.id)?.telemetryLaps ?? 0) >= 3)
@@ -400,10 +411,13 @@ async function handleGet(request: Request) {
     const respond = (debrief: Awaited<ReturnType<typeof composeDebrief>>) =>
       cachedJson({ status: "ok", races: list, selectedId: selected.id, debrief }, { sMaxAge: 300, swr: 3600, tags: [CACHE_TAGS.results, CACHE_TAGS.laps, CACHE_TAGS.telemetryRef] });
     if (!canAnalyzeRaceLaps(selected.laps)) return respond(await composeDebrief(selected, null));
-    const session = sessionsByRace.get(selected.id);
+    const session = new Map(sessions).get(selected.id);
+    const [allLaps, source] = await Promise.all([
+      loadRaceLaps(driverId, session ? [session] : [], [selected], false),
+      selected.car_id && selected.track_id ? referenceFor(driverId, selected.car_id, selected.track_id) : null,
+    ]);
     const raceLaps = lapsOfSession(allLaps, session, selected);
     const key = `${CACHE_PREFIX}${selected.irstats_race_id}`;
-    const source = selected.car_id && selected.track_id ? await referenceFor(driverId, selected.car_id, selected.track_id) : null;
     const setKey = lapSetKey(raceLaps) + (source ? "|" + source.uploaded_at + "|" + (source.lap_time ?? "estimated") : "");
     let blocked = false;
 

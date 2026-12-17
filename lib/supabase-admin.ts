@@ -1,3 +1,4 @@
+import { measuredFetch } from "./analytics-metrics";
 import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -15,6 +16,7 @@ export const supabaseAdmin = createClient(
   supabaseUrl,
   serviceRoleKey,
   {
+    global: { fetch: measuredFetch },
     auth: {
       persistSession: false,
       autoRefreshToken: false,

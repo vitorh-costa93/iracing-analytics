@@ -96,7 +96,7 @@ export default function RaceDebriefView({ onOpenReference }: { onOpenReference?:
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
 
-  const revision = usePanelRevision();
+  const revision = usePanelRevision("traces");
   useEffect(() => {
     let active = true;
     setLoading(true);

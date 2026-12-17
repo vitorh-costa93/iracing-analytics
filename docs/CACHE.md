@@ -1,5 +1,13 @@
 # Cache compartilhado (servidor/CDN)
 
+## Operação a partir de 17/12/2026
+
+- `reserve_telemetry_download` debita o tamanho registrado em Storage no dia UTC antes da leitura, sob concorrência. Teto de 100 MiB, quatro leituras simultâneas por instância. Range, ETag e tamanho validam a transferência. Reservas incertas permanecem debitadas até virar o dia. `downloads` conta autorizações, inclusive tentativas interrompidas. Não há reembolso automático nem tarefa de limpeza.
+- `analytics_sync_snapshot` concentra as oito consultas do cabeçalho em uma chamada. A aba acompanha a última volta e as invalidações por fonte, independentemente da atividade do agente. As respostas respeitam Age, geração e fronteiras do calendário. Setup permanece privado e revalidado.
+- Histórico usa janelas de 180 s no Data Cache, com metadados, corridas por piloto e início de temporada (84 dias, fim exclusivo) e saída por segmento. O seletor do debrief tem janela de 120 s. Apenas a corrida escolhida recebe detalhes das voltas. O cliente reaproveita o ID retornado na abertura padrão. A carreira usa `analytics_career_rollup` por piloto em janelas de 300 s. As tags permitem invalidar antes desses prazos.
+- Aquecimento limitado a overview, active-week, inventory e library. Plan segue sob demanda. A gravação remove versões obsoletas listadas na migration após sete dias sem lease ativo e conserva a regra geral de 14 dias, 512 entradas e 64 MiB.
+- Nos logs da Vercel, filtre `event=analytics`. `route` identifica o contrato, `ms` mede o servidor, `supabaseRequests` conta chamadas do cliente administrativo, `storageBytes` conta bytes de telemetria lidos e `calculations` marca recomputações. Compare períodos semelhantes. HIT da CDN não invoca o servidor. Esses números não incluem a renderização nem representam egress faturado. Não há armazenamento adicional no banco.
+
 Temporada ativa (14/12/2026) — A comparação normaliza a abertura para a chave da temporada oficial. Lista e detalhes atuais ficam até 6 h no servidor enquanto limpos e até 300 s na CDN. Histórico continua sob demanda com 300 s. A lista expira na virada semanal e a Semana 13 prioriza testes recentes. Quando todas as voltas elegíveis pertencem à semana selecionada, uma comparação compacta de temporada válida pode alimentar o mesmo recorte sem novos downloads. Invalidações por laps e results permanecem globais. Telemetria ativa e plano usam 120 s e respeitam o limite oficial da semana, inclusive quando não há lease. A consulta de calendário usa a tag results por 300 s. Sem ampliação das cotas.
 
 ## Arquivos de telemetria — 14/12/2026

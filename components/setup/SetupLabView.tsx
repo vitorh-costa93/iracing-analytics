@@ -31,7 +31,7 @@ function contextLabel(context: SetupContext) {
 }
 
 export default function SetupLabView() {
-  const revision = usePanelRevision();
+  const revision = usePanelRevision("setup");
   const [initial] = useState(() => peekPanel<{ contexts: SetupContext[]; season?: { name: string } }>("/api/setup/inventory"));
   const [contexts, setContexts] = useState<SetupContext[]>(initial?.contexts ?? []);
   const [seasonName, setSeasonName] = useState(initial?.season?.name ?? "");
@@ -61,11 +61,11 @@ export default function SetupLabView() {
   useEffect(() => { contextRef.current = contextKey; }, [contextKey]);
 
   const loadInventory = useCallback(() => {
-    const version = panelRevision();
+    const version = panelRevision("setup");
     fetchPanel("/api/setup/inventory")
       .then((response) => response.json())
       .then((data) => {
-        if (version !== panelRevision()) return;
+        if (version !== panelRevision("setup")) return;
         if (data.status !== "ok") throw new Error(data.message ?? "Erro ao carregar setups");
         const next = (data.contexts ?? []) as SetupContext[];
         // Preserve the active chat when revalidation returns identical uploads.
@@ -78,7 +78,7 @@ export default function SetupLabView() {
         setContextKey((current) => (next.some((item) => item.key === current) ? current : next[0]?.key ?? ""));
         setLoadError(null);
       })
-      .catch((error) => version === panelRevision() && setLoadError(error instanceof Error ? error.message : String(error)));
+      .catch((error) => version === panelRevision("setup") && setLoadError(error instanceof Error ? error.message : String(error)));
   }, []);
 
   useEffect(() => {
@@ -86,7 +86,7 @@ export default function SetupLabView() {
     loadInventory();
     fetchPanel("/api/setup/library")
       .then((response) => response.json())
-      .then((data) => { if (revision === panelRevision() && data.status === "ok") { setLibrary({ total: data.total ?? 0, importedAt: data.importedAt ?? null, items: data.items ?? [] }); setCarNames(data.carNames ?? {}); } })
+      .then((data) => { if (revision === panelRevision("setup") && data.status === "ok") { setLibrary({ total: data.total ?? 0, importedAt: data.importedAt ?? null, items: data.items ?? [] }); setCarNames(data.carNames ?? {}); } })
       .catch(() => undefined);
   }, [loadInventory, revision]);
 
@@ -211,7 +211,7 @@ export default function SetupLabView() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.message ?? "Erro no envio");
       setNotice(`${setupDisplayName(file.name)} guardado. Ele entra na análise quando o agente registrar os parâmetros de uma sessão com ele.`);
-      invalidatePanels();
+      invalidatePanels(false, ["setups"]);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error));
     } finally {

@@ -1,3 +1,4 @@
+import { readReservedObject } from "./reserved-object";
 import { createHash } from "node:crypto";
 import { cachedQuery } from "./cache";
 import { currentTraceSeason, telemetryCalendar, type TraceContext } from "./telemetry-calendar";
@@ -29,36 +30,32 @@ function remember(key: string, text: string, priorityUntil = 0) {
   textCache.delete(cold.length > 12 ? cold[0][0] : textCache.keys().next().value!);
 }
 
-async function downloadedToday(): Promise<number> {
-  const today = new Date().toISOString().slice(0, 10);
-  const { data, error } = await supabaseAdmin.from("telemetry_download_usage").select("bytes").eq("day", today).maybeSingle();
-  if (error) throw error;
-  return Number(data?.bytes ?? 0);
-}
-
-async function record(bytes: number, blocked = false) {
-  const { error } = await supabaseAdmin.rpc("record_telemetry_download", { p_bytes: bytes, p_blocked: blocked });
-  if (error) console.error("record_telemetry_download failed:", error);
-}
-
 const isGzip = (bytes: Buffer) => bytes.length > 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
 
-// Raw stored bytes (possibly gzip), budget-enforced. Returns null when the budget is exhausted or the
-// object can't be fetched -- callers already treat a missing trace as "not available".
+// Bound outstanding reads per instance. The database enforces the cross-instance limit.
+let slots = 4;
+const waiting: (() => void)[] = [];
 export async function downloadTelemetryBytes(path: string, bucket = "telemetry", onBlocked?: () => void): Promise<Buffer | null> {
-  let used: number;
-  try { used = await downloadedToday(); } catch (error) { console.error("telemetry budget check failed:", error); return null; }
-  if (used >= TELEMETRY_DAILY_DOWNLOAD_BUDGET_BYTES) {
+  if (slots) slots--;
+  else await new Promise<void>(resolve => waiting.push(resolve));
+  try {
+    const { data, error } = await supabaseAdmin.rpc("reserve_telemetry_download", { p_bucket: bucket, p_path: path });
+    if (error || data?.status !== "reserved") {
+      onBlocked?.();
+      return null;
+    }
+    // Never refund an uncertain transfer or retry without a fresh debit.
+    const bytes = await readReservedObject(bucket, path, data.bytes, data.etag);
+    if (!bytes) onBlocked?.();
+    return bytes;
+  } catch {
     onBlocked?.();
-    await record(0, true);
-    console.warn(`telemetry download refused: daily budget reached (${used} bytes)`);
     return null;
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else slots++;
   }
-  const { data, error } = await supabaseAdmin.storage.from(bucket).download(path);
-  if (error || !data) return null;
-  const bytes = Buffer.from(await data.arrayBuffer());
-  await record(bytes.length);
-  return bytes;
 }
 
 // Data Cache stores only compressed, versioned content. An ordinary lap sync

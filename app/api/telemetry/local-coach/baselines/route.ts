@@ -86,6 +86,10 @@ function traceCoveragePct(points: TracePoint[]) {
 const BASELINE_CACHE_TTL_MS = 120_000;
 const CACHE_CONTROL_HEADER = "private, max-age=120, stale-while-revalidate=300";
 
+class PartialBaseline extends Error {
+  constructor(readonly payload: BaselinePayload) { super("Incomplete telemetry"); }
+}
+
 export async function GET(request: Request) {
   const secret = process.env.LOCAL_COACH_SECRET;
   if (!secret || request.headers.get("x-import-key") !== secret) {
@@ -106,15 +110,21 @@ export async function GET(request: Request) {
 
   try {
     // Secret-gated (x-import-key): Data Cache only, never a public CDN header.
-    const payload = await cachedQuery(["baselines", carId, trackId], () => buildBaselines(carId, trackId), { tags: [CACHE_TAGS.laps], revalidate: BASELINE_CACHE_TTL_MS / 1000 });
+    const payload = await cachedQuery(["baselines", carId, trackId], async () => {
+      let blocked = false;
+      const value = await buildBaselines(carId, trackId, () => { blocked = true; });
+      if (blocked) throw new PartialBaseline(value);
+      return value;
+    }, { tags: [CACHE_TAGS.laps], revalidate: BASELINE_CACHE_TTL_MS / 1000 });
     return NextResponse.json(payload, { headers: { "Cache-Control": CACHE_CONTROL_HEADER } });
   } catch (error) {
+    if (error instanceof PartialBaseline) return NextResponse.json(error.payload, { headers: { "Cache-Control": "no-store" } });
     return NextResponse.json({ status: "error", message: error instanceof Error ? error.message : String(error) }, { status: 500 });
   }
 }
 
 type BaselinePayload = { status: "ok"; trackLengthMeters: number | null; corners: unknown[]; gearModel?: unknown };
-async function buildBaselines(carId: number, trackId: number): Promise<BaselinePayload> {
+async function buildBaselines(carId: number, trackId: number, onBlocked: () => void): Promise<BaselinePayload> {
   {
     const { data: driver, error: driverError } = await supabaseAdmin.from("drivers").select("id").order("updated_at", { ascending: false }).limit(1).single();
     if (driverError || !driver) throw new Error("Piloto não encontrado");
@@ -141,7 +151,7 @@ async function buildBaselines(carId: number, trackId: number): Promise<BaselineP
     if (!lapRows.length) return { status: "ok", trackLengthMeters: null, corners: [] };
 
     const traces = await Promise.all(lapRows.map(async (row) => {
-      const text = await readTelemetryText(row.telemetry_path!, "telemetry", undefined, undefined, row);
+      const text = await readTelemetryText(row.telemetry_path!, "telemetry", undefined, onBlocked, row);
       if (!text) return null;
       return { points: parseLapCsv(text), lapTimeSeconds: Number(row.lap_time) };
     }));

@@ -1,3 +1,4 @@
+import { measure, trackCalculation } from "./analytics-metrics";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { waitUntil } from "@vercel/functions";
 
@@ -70,6 +71,7 @@ export function withDurableCache<R extends Request>(handler: (request: R) => Pro
 
     const compute = async (): Promise<Response> => {
       const startedAt = new Date().toISOString();
+      trackCalculation();
       const response = await handler(request);
       if (!response.ok || /no-store/i.test(response.headers.get("cache-control") ?? "") || response.headers.has("set-cookie") || !response.headers.get("content-type")?.includes("application/json")) {
         return annotated(response, "SKIP", true);
@@ -147,7 +149,7 @@ export function withDurableCache<R extends Request>(handler: (request: R) => Pro
       const refresh = async () => {
         try {
           const { data, error } = await db.rpc("claim_analytics_cache_refresh", { p_key: key, p_lease_seconds: LEASE_SECONDS });
-          if (!error && data === true) await compute();
+          if (!error && data === true) await measure(options.version + "/background", compute);
         } catch { /* Refresh failures keep the last good payload until the hard horizon. */ }
       };
       const pending = refresh();
@@ -162,7 +164,7 @@ export function withDurableCache<R extends Request>(handler: (request: R) => Pro
     } });
   };
   return async (request: R): Promise<Response> => {
-    const response = await serve(request);
+    const response = await measure(options.version, () => serve(request));
     if (options.visibility !== "private") return response;
     const headers = new Headers(response.headers);
     headers.set("Cache-Control", "private, no-cache");

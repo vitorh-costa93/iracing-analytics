@@ -135,9 +135,9 @@ export default function Home() {
   const [chartSeries, setChartSeries] = useState<string>("all");
   const [toolsOpen, setToolsOpen] = useState(false);
 
-  const revision = usePanelRevision();
+  const revision = usePanelRevision("overview");
   const loadDashboard = useCallback(async () => {
-    const version = panelRevision();
+    const version = panelRevision("overview");
     const cacheKey = "iracing-dashboard-overview-v4";
     if (version === 0) {
       try {
@@ -154,7 +154,7 @@ export default function Home() {
     try {
       const response = await fetchPanel("/api/dashboard/overview");
       const result = await response.json();
-      if (version !== panelRevision()) return;
+      if (version !== panelRevision("overview")) return;
       if (!response.ok) throw new Error(result.message ?? "Erro ao carregar dashboard");
       setData(result);
       try {
@@ -162,10 +162,10 @@ export default function Home() {
         else window.localStorage.setItem(cacheKey, JSON.stringify({ data: result, expiresAt: Number(response.headers.get("X-Panel-Expires")) }));
       } catch {}
     } catch (error) {
-      if (version !== panelRevision()) return;
+      if (version !== panelRevision("overview")) return;
       setMessage(error instanceof Error ? error.message : "Erro ao carregar dashboard");
     } finally {
-      if (version === panelRevision()) setLoading(false);
+      if (version === panelRevision("overview")) setLoading(false);
     }
   }, []);
 

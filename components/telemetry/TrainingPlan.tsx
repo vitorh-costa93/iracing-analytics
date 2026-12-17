@@ -50,7 +50,7 @@ export default function TrainingPlan() {
   const [contextKey, setContextKey] = useState<string | null>(null);
   const [targetKind, setTargetKind] = useState<string | null>(null);
 
-  const revision = usePanelRevision();
+  const revision = usePanelRevision("setup");
   useEffect(() => {
     let cancelled = false;
     setError(null);

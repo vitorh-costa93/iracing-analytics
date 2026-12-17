@@ -1,14 +1,15 @@
 "use client";
 
-import { invalidatePanels } from "./panel-cache";
+import { invalidatePanels, type Source } from "./panel-cache";
 import { useEffect, useState } from "react";
 
 /** Contrato de /api/sync/status (app/api/sync/status/route.ts). */
 export type SyncStatusPayload = {
   status: string;
   driver?: { name: string; iracingId: string | null } | null;
+  changes?: Partial<Record<Source, string | null>>;
   sources?: {
-    telemetry?: { lastSuccessAt: string | null };
+    telemetry?: { lastLapAt?: string | null; lastSuccessAt: string | null };
     results?: { lastImportAt: string | null };
     agent?: { lastSeenAt: string | null; todayRequests: number; todayBytes: number; dailyByteLimit: number };
     garage61: { lastSuccessAt: string | null; latestStatus: string; latestError: string | null; recentError: { at: string; message: string | null } | null };
@@ -23,16 +24,24 @@ export type SyncStatusPayload = {
  * de disparar duas chamadas. `refreshSyncStatus()` invalida depois de um "Atualizar dados". */
 let pending: Promise<SyncStatusPayload | null> | null = null;
 let lastLoadAt = 0;
-let sourceKey: string | undefined;
+let previous: { driver?: string | null; keys: Record<Source, string> } | undefined;
 function observeSources(payload: SyncStatusPayload, force = false) {
   const s = payload.sources;
   if (!s) { if (force) invalidatePanels(true); return; }
   // A heartbeat or a retry alone is not evidence of new analytical data.
-  const next = JSON.stringify([payload.driver?.iracingId, s.telemetry?.lastSuccessAt,
-    s.results?.lastImportAt, s.setups?.lastImportAt, s.references?.lastImportAt]);
-  const changed = sourceKey !== undefined && next !== sourceKey;
-  sourceKey = next;
-  if (changed || force) invalidatePanels(force);
+  const keys = {
+    laps: JSON.stringify([s.telemetry && "lastLapAt" in s.telemetry ? s.telemetry.lastLapAt : s.telemetry?.lastSuccessAt, payload.changes?.laps]),
+    results: JSON.stringify([s.results?.lastImportAt, payload.changes?.results]),
+    setups: JSON.stringify(s.setups?.lastImportAt ?? null),
+    reference: JSON.stringify([s.references?.lastImportAt, payload.changes?.reference]),
+  };
+  const before = previous;
+  previous = { driver: payload.driver?.iracingId, keys };
+  if (force || (before && before.driver !== previous.driver)) invalidatePanels(force);
+  else if (before) {
+    const changed = (Object.keys(keys) as Source[]).filter(source => keys[source] !== before.keys[source]);
+    if (changed.length) invalidatePanels(false, changed);
+  }
 }
 const listeners = new Set<(payload: SyncStatusPayload | null) => void>();
 
@@ -61,7 +70,7 @@ export function acceptManualStatus(payload: SyncStatusPayload) {
 export function refreshSyncStatus() {
   pending = null;
   const work = load();
-  void work.then(payload => { if (work === pending) listeners.forEach(listener => listener(payload)); });
+  return work.then(payload => { if (work === pending) listeners.forEach(listener => listener(payload)); });
 }
 
 /** `undefined` = ainda carregando; `null` = a rota falhou ou respondeu erro. */

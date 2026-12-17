@@ -146,7 +146,7 @@ export default function ActiveWeekTelemetry({
 
   useEffect(() => { setGapCache(readGapCache()); }, []);
 
-  const revision = usePanelRevision();
+  const revision = usePanelRevision("traces");
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -321,7 +321,7 @@ export default function ActiveWeekTelemetry({
       const response = await fetch("/api/telemetry/reference", { method: "POST", body: form });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message ?? "Erro no envio da referência");
-      invalidatePanels();
+      invalidatePanels(false, ["reference"]);
       const parsedReference = parseTelemetryCsv(result.reference.csv);
       if (isSf23(selected.car.name) && traceUsesOvertake(parsedReference)) throw new Error("A referência armazenada usa P2P/Overtake. Escolha uma volta sem esse recurso.");
       setReference(result.reference);

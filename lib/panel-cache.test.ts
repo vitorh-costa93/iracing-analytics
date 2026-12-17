@@ -81,3 +81,46 @@ it("expires the season list at a numeric calendar boundary", async () => {
   vi.advanceTimersByTime(1000);
   expect(peekPanel(url)).toBeNull();
 });
+
+it("expires only dependent snapshots and aliases the default race", async () => {
+  const race = "/api/telemetry/race-debrief";
+  const dashboard = "/api/dashboard/overview";
+  const fetcher = vi.fn(async () => Response.json({ status: "ok", selectedId: "42" }));
+  vi.stubGlobal("fetch", fetcher);
+  for (const path of [race, race + "?raceId=42", dashboard, url]) await fetchPanel(path);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  invalidatePanels(false, ["reference"]);
+  expect(peekPanel(race)).toBeNull();
+  expect(peekPanel(race + "?raceId=42")).toBeNull();
+  expect(peekPanel(url)).toBeTruthy();
+  invalidatePanels(false, ["laps"]);
+  expect(peekPanel(url)).toBeNull();
+  expect(peekPanel(dashboard)).toBeTruthy();
+  invalidatePanels(false, ["results"]);
+  expect(peekPanel(dashboard)).toBeNull();
+});
+
+it("subtracts CDN age without a generation header", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ status: "ok" },
+    { headers: { Age: "59", "Cache-Control": "public, s-maxage=60" } })));
+  await fetchPanel(url);
+  expect(peekPanel(url)).toBeTruthy();
+  vi.advanceTimersByTime(1000);
+  expect(peekPanel(url)).toBeNull();
+});
+
+it("ignores sync heartbeats but notices corrections with unchanged import dates", async () => {
+  const { refreshSyncStatus } = await import("./use-sync-status");
+  const status = (heartbeat: number, laps: number) => Response.json({
+    status: "ok", changes: { laps }, sources: { telemetry: { lastSuccessAt: heartbeat, lastLapAt: null } },
+  });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(status(1, 1)).mockResolvedValueOnce(ok())
+    .mockResolvedValueOnce(status(2, 1)).mockResolvedValueOnce(status(3, 2)));
+  await refreshSyncStatus();
+  await fetchPanel(url);
+  await refreshSyncStatus();
+  expect(peekPanel(url)).toBeTruthy();
+  await refreshSyncStatus();
+  expect(peekPanel(url)).toBeNull();
+});

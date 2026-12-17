@@ -25,7 +25,7 @@ export async function warmAnalytics() {
   const { data: allowed, error } = await supabaseAdmin.rpc("claim_analytics_cache_warm");
   if (error || !allowed) return;
   const { data: rows, error: readError } = await supabaseAdmin.from("analytics_response_cache")
-    .select("route,generated_at,refresh_after").order("generated_at", { ascending: false }).limit(512);
+    .select("route,generated_at,refresh_after").in("route", allowedRoutes).order("generated_at", { ascending: false }).limit(512);
   if (readError) return;
   // Mesma lista de metadados usada na publicação.
   const routes = analyticsWarmPlan((rows ?? []).filter(row => allowedRoutes.includes(row.route)));
